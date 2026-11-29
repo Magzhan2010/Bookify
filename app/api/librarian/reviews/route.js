@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool from '../../../../lib/db'
 import { requireAuth } from '../../../../lib/auth'
-import { sheetVolume } from '../../../../lib/bookVolume'
+import { sheetLookup } from '../../../../lib/bookVolume'
 
 /**
  * GET /api/librarian/reviews
@@ -56,6 +56,7 @@ export async function GET(req) {
 
     // Если у книги нет страниц или слов на странице — подсказываем данные из таблицы команды
     // (при одобрении они сами запишутся в карточку книги)
+    const sheetVolume = await sheetLookup()
     const rows = result.rows.map(r => {
       if (parseInt(r.book_pages) && parseInt(r.book_words)) return r
       const v = sheetVolume(r.book_title)

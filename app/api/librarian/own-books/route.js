@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool, { ensureSchema } from '../../../../lib/db'
 import { requireAuth } from '../../../../lib/auth'
-import { sheetVolume } from '../../../../lib/bookVolume'
+import { sheetLookup } from '../../../../lib/bookVolume'
 
 /** GET — заявки «читаю свою книгу», ждут подтверждения. */
 export async function GET(req) {
@@ -18,6 +18,7 @@ export async function GET(req) {
        WHERE o.status = 'pending'
        ORDER BY o.created_at LIMIT 100`)
     // Слова на странице не указаны — берём из таблицы команды, если книга там есть
+    const sheetVolume = await sheetLookup()
     return NextResponse.json(r.rows.map(x => {
       if (x.words_per_page) return x
       const v = sheetVolume(x.title)

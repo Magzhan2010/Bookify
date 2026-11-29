@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { sheetVolume, ensureBookVolume } from '../../../../../lib/bookVolume'
+import { sheetLookup, ensureBookVolume } from '../../../../../lib/bookVolume'
 import pool from '../../../../../lib/db'
 import { requireAuth } from '../../../../../lib/auth'
 import { notify } from '../../../../../lib/notify'
@@ -31,6 +31,7 @@ export async function GET(req) {
   try {
     const r = await pool.query(`${MISSING} ORDER BY r.reviewed_at DESC LIMIT 200`)
     // Подсказка из таблицы команды для книг без страниц
+    const sheetVolume = await sheetLookup()
     return NextResponse.json(r.rows.map(x => {
       if (parseInt(x.book_pages) && parseInt(x.book_words)) return x
       const v = sheetVolume(x.book_title)

@@ -308,7 +308,7 @@ export default function ReviewQueue({ onChanged, meId }) {
                   if (meId && r.user_id === meId) return null
                   return (
                     <div className="mb-3 flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#ffc93c]/15 text-[12px] text-[var(--color-text-secondary)]">
-                      <span>Этой книги нет в таблице страниц — впиши число страниц или одобри так: монеты за объём придут, когда страницы появятся</span>
+                      <span>Этой книги нет в таблице команды. Допиши её в таблицу «Kitaptar_kestesi» — сайт подхватит за 10 минут. Или впиши страницы здесь, или одобри так: монеты за объём придут сами, когда страницы появятся</span>
                       <input inputMode="numeric" aria-label="Страниц в книге" placeholder="стр." value={pages[r.id] || ''}
                         onChange={e => setPages(p => ({ ...p, [r.id]: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
                         className="w-20 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-[13px] outline-none" />

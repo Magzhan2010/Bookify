@@ -47,7 +47,7 @@ export async function PATCH(req, { params }) {
       await client.query('ROLLBACK'); return NextResponse.json({ error: 'Проверь название, автора и страницы' }, { status: 400 })
     }
     // Слова на странице: от ученика, иначе из таблицы команды; коэффициент считается по ним сам
-    const sheet = o.words_per_page ? null : sheetVolume(title)
+    const sheet = o.words_per_page ? null : await sheetVolume(title)
     const words = parseInt(o.words_per_page) || sheet?.words || null
     const coef = coefForWords(words) ?? cleanCoef(body.page_coef) ?? sheet?.coef ?? null
     // Книга ученика: в архиве (в каталоге и выдаче её нет), с владельцем
