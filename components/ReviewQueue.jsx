@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { Check, X, Loader2, Award, PenLine, Coins } from 'lucide-react'
-import { REVIEW_CRITERIA, REVIEW_MIN_WORDS, REVIEW_MAX_WORDS, countWords } from '../lib/reviewRules'
-import { tierForBook } from '../lib/points'
+import { REVIEW_CRITERIA, reviewLimits, countWords } from '../lib/reviewRules'
+import { tierForBook, scoredPages } from '../lib/points'
 import ShelfRequestsQueue from './ShelfRequestsQueue'
 import OwnBookQueue from './OwnBookQueue'
 
@@ -12,7 +12,15 @@ import OwnBookQueue from './OwnBookQueue'
  * Очередь отзывов на проверку — у библиотекаря и на командной платформе.
  * Свой собственный отзыв проверить нельзя (кнопки скрыты, сервер тоже не даст).
  */
-const lengthOk = r => { const n = countWords(r?.content); return n >= REVIEW_MIN_WORDS && n <= REVIEW_MAX_WORDS }
+const lengthOk = r => { const n = countWords(r?.content); const { min, max } = reviewLimits(r?.author_role); return n >= min && n <= max }
+
+/** Объём книги для начисления: из карточки книги, а если там пусто — из таблицы команды. */
+function volumeOf(r) {
+  const pages = parseInt(r.book_pages) || parseInt(r.sheet?.pages) || 0
+  const words = parseInt(r.book_words) || parseInt(r.sheet?.words) || 0
+  const coef = r.book_words ? Number(r.book_coef ?? 1) : r.sheet ? Number(r.sheet.coef ?? 1) : Number(r.book_coef ?? 1)
+  return { pages, words, coef, fromSheet: !!r.sheet && (!parseInt(r.book_pages) || !parseInt(r.book_words)) }
+}
 
 export default function ReviewQueue({ onChanged, meId }) {
   const [reviews, setReviews] = useState([])
@@ -96,7 +104,7 @@ export default function ReviewQueue({ onChanged, meId }) {
   }
 
   const doTopup = async row => {
-    const n = parseInt(pages[`t${row.borrow_id}`]) || parseInt(row.book_pages)
+    const n = parseInt(pages[`t${row.borrow_id}`]) || volumeOf(row).pages
     if (!n) return toast.error('Впиши число страниц')
     try {
       const res = await fetch('/api/librarian/reviews/topup', {
@@ -113,7 +121,7 @@ export default function ReviewQueue({ onChanged, meId }) {
 
   // Всем, у кого страницы книги уже известны (например, после загрузки страниц списком)
   const [bulk, setBulk] = useState(false)
-  const ready = topup.filter(r => parseInt(r.book_pages) && !(meId && r.user_id === meId))
+  const ready = topup.filter(r => volumeOf(r).pages && !(meId && r.user_id === meId))
   const topupAll = async () => {
     setBulk(true)
     let ok = 0, coins = 0
@@ -155,8 +163,9 @@ export default function ReviewQueue({ onChanged, meId }) {
             {topup.map(row => {
               const own = meId && row.user_id === meId
               const key = `t${row.borrow_id}`
-              const n = parseInt(pages[key]) || parseInt(row.book_pages) || 0
-              const tier = tierForBook(n, row.book_coef)
+              const vol = volumeOf(row)
+              const n = parseInt(pages[key]) || vol.pages || 0
+              const tier = tierForBook(n, vol.coef)
               return (
                 <div key={row.borrow_id} className="flex flex-wrap items-center gap-2 py-2.5 text-[13px]">
                   <div className="flex-1 min-w-[180px]">
@@ -165,8 +174,9 @@ export default function ReviewQueue({ onChanged, meId }) {
                   </div>
                   {own ? <span className="text-[12px] text-[var(--color-text-tertiary)]">Твой — начислит другой участник</span> : (
                     <>
-                      {!parseInt(row.book_pages) && (
-                        <input inputMode="numeric" placeholder="стр." value={pages[key] || ''}
+                      {vol.fromSheet && <span className="text-[11px] text-[var(--color-text-tertiary)]">{vol.pages} стр. из таблицы</span>}
+                      {!vol.pages && (
+                        <input inputMode="numeric" aria-label="Страниц в книге" placeholder="стр." value={pages[key] || ''}
                           onChange={e => setPages(p => ({ ...p, [key]: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
                           className="w-20 bg-[var(--color-bg-soft)] rounded-lg px-2.5 py-1.5 text-[13px] outline-none" />
                       )}
@@ -246,7 +256,6 @@ export default function ReviewQueue({ onChanged, meId }) {
                     </div>
                     <div className="text-[11px] text-[var(--color-text-tertiary)] mb-1.5">
                       {r.book_author}
-                      {r.book_pages ? ` · ${r.book_pages} стр.${r.book_coef && Number(r.book_coef) !== 1 ? ` × ${Number(r.book_coef)}` : ''}` : ''}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[13px] text-[#ff9500]">
@@ -264,7 +273,7 @@ export default function ReviewQueue({ onChanged, meId }) {
                     {r.content}
                   </p>
                   <div className={`mt-2 text-[11px] font-semibold ${lengthOk(r) ? 'text-[var(--color-success)]' : 'text-[var(--color-danger)]'}`}>
-                    {countWords(r.content)} слов · нужно {REVIEW_MIN_WORDS}–{REVIEW_MAX_WORDS}
+                    {countWords(r.content)} слов · нужно {reviewLimits(r.author_role).min}–{reviewLimits(r.author_role).max}{r.author_role === 'teacher' ? ' (учитель)' : ''}
                   </div>
                 </div>
 
@@ -284,15 +293,29 @@ export default function ReviewQueue({ onChanged, meId }) {
                   </div>
                 )}
 
-                {!parseInt(r.book_pages) && !(meId && r.user_id === meId) && (
-                  <div className="mb-3 flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#ffc93c]/15 text-[12px] text-[var(--color-text-secondary)]">
-                    <span>Страниц нет — можно вписать сейчас или одобрить так: монеты за объём придут сами, когда страницы появятся</span>
-                    <input inputMode="numeric" placeholder="стр." value={pages[r.id] || ''}
-                      onChange={e => setPages(p => ({ ...p, [r.id]: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
-                      className="w-20 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-[13px] outline-none" />
-                    {parseInt(pages[r.id]) > 0 && <span className="font-semibold">{tierForBook(pages[r.id], r.book_coef) ? `+${tierForBook(pages[r.id], r.book_coef).points} за объём` : 'меньше 100 засчитанных стр. — +0'}</span>}
-                  </div>
-                )}
+                {(() => {
+                  const v = volumeOf(r)
+                  const tier = v.pages ? tierForBook(v.pages, v.coef) : null
+                  if (v.pages) return (
+                    <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 rounded-xl bg-[var(--color-brand-soft)] text-[12px] text-[var(--color-text-secondary)]">
+                      <span className="font-semibold text-[var(--color-text-primary)]">{v.pages} стр.</span>
+                      {v.words ? <span>{v.words} слов на стр. → коэффициент ×{v.coef}</span> : <span>коэффициент ×{v.coef}</span>}
+                      <span>засчитаем {scoredPages(v.pages, v.coef)} стр.</span>
+                      <span className="font-semibold text-[var(--color-text-primary)]">{tier ? `+${tier.points} монет за объём` : 'меньше 100 засчитанных стр. — за объём +0'}</span>
+                      {v.fromSheet && <span className="text-[var(--color-text-tertiary)]">· из таблицы команды{r.sheet?.sheetTitle && r.sheet.sheetTitle !== r.book_title ? ` («${r.sheet.sheetTitle}»)` : ''}</span>}
+                    </div>
+                  )
+                  if (meId && r.user_id === meId) return null
+                  return (
+                    <div className="mb-3 flex flex-wrap items-center gap-2 p-2.5 rounded-xl bg-[#ffc93c]/15 text-[12px] text-[var(--color-text-secondary)]">
+                      <span>Этой книги нет в таблице страниц — впиши число страниц или одобри так: монеты за объём придут, когда страницы появятся</span>
+                      <input inputMode="numeric" aria-label="Страниц в книге" placeholder="стр." value={pages[r.id] || ''}
+                        onChange={e => setPages(p => ({ ...p, [r.id]: e.target.value.replace(/\D/g, '').slice(0, 4) }))}
+                        className="w-20 bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-lg px-2.5 py-1.5 text-[13px] outline-none" />
+                      {parseInt(pages[r.id]) > 0 && <span className="font-semibold">{tierForBook(pages[r.id], r.book_coef) ? `+${tierForBook(pages[r.id], r.book_coef).points} за объём` : 'меньше 100 засчитанных стр. — +0'}</span>}
+                    </div>
+                  )
+                })()}
 
                 {meId && r.user_id === meId ? (
                   <p className="text-[12px] text-[var(--color-text-tertiary)]">Это твой отзыв — его проверит другой участник или библиотекарь.</p>

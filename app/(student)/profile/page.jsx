@@ -22,7 +22,7 @@ import Achievements from '../../../components/game/Achievements'
 import PrizeGoal from '../../../components/game/PrizeGoal'
 import VideoGallery from '../../../components/VideoGallery'
 import { LangSwitch } from '../../../lib/i18n'
-import { REVIEW_CRITERIA, REVIEW_MIN_WORDS, REVIEW_MAX_WORDS, countWords } from '../../../lib/reviewRules'
+import { REVIEW_CRITERIA, reviewLimits, lengthCriterion, countWords } from '../../../lib/reviewRules'
 import { TROPHY_NOTE } from '../../../lib/trophy'
 import OwnBooks from '../../../components/OwnBooks'
 
@@ -40,6 +40,8 @@ const COLORS = ['#1a56db', '#34c759', '#ff9500', '#ff3b30', '#af52de', '#5856d6'
 export default function ProfilePage() {
   const router = useRouter()
   const [userData, setUserData] = useState(null)
+  // Объём отзыва: у учителей свой (lib/reviewRules.js)
+  const lim = reviewLimits(userData?.role)
   const [avatarOpen, setAvatarOpen] = useState(false)
   const game = useGame()
   const [active, setActive] = useState([])
@@ -153,8 +155,8 @@ export default function ProfilePage() {
   const submitReview = async () => {
     if (!reviewModal) return
     const words = countWords(reviewText)
-    if (words < REVIEW_MIN_WORDS || words > REVIEW_MAX_WORDS) {
-      return toast.error(`Нужно от ${REVIEW_MIN_WORDS} до ${REVIEW_MAX_WORDS} слов, сейчас ${words}`)
+    if (words < lim.min || words > lim.max) {
+      return toast.error(`Нужно от ${lim.min} до ${lim.max} слов, сейчас ${words}`)
     }
 
     setReviewLoading(true)
@@ -766,7 +768,7 @@ export default function ProfilePage() {
             <div className="mb-4 p-3.5 rounded-xl bg-[var(--color-brand-soft)]">
               <div className="text-[12px] font-semibold text-[var(--color-brand)] mb-2">Требования к отзыву · Пікір талаптары</div>
               <ol className="space-y-1">
-                {REVIEW_CRITERIA.map((c, i) => (
+                {REVIEW_CRITERIA.map(c => c.code === 'length' ? { ...c, ...lengthCriterion(userData?.role) } : c).map((c, i) => (
                   <li key={c.code} className="flex gap-2 text-[12px] leading-snug text-[var(--color-text-secondary)]">
                     <span className="font-bold text-[var(--color-brand)] tabular-nums">0{i + 1}</span>
                     <span>{c.ru} <span className="text-[var(--color-text-tertiary)]">· {c.kk}</span></span>
@@ -791,18 +793,18 @@ export default function ProfilePage() {
               />
               {(() => {
                 const w = countWords(reviewText)
-                const ok = w >= REVIEW_MIN_WORDS && w <= REVIEW_MAX_WORDS
+                const ok = w >= lim.min && w <= lim.max
                 return (
                   <div className="mt-1.5">
                     <div className="h-1.5 rounded-full bg-[var(--color-bg-soft)] overflow-hidden">
-                      <div className={`h-full rounded-full transition-all ${w > REVIEW_MAX_WORDS ? 'bg-[var(--color-danger)]' : ok ? 'bg-[var(--color-success)]' : 'bg-[var(--color-brand)]'}`}
-                        style={{ width: `${Math.min(100, (w / REVIEW_MAX_WORDS) * 100)}%` }} />
+                      <div className={`h-full rounded-full transition-all ${w > lim.max ? 'bg-[var(--color-danger)]' : ok ? 'bg-[var(--color-success)]' : 'bg-[var(--color-brand)]'}`}
+                        style={{ width: `${Math.min(100, (w / lim.max) * 100)}%` }} />
                     </div>
                     <div className="flex items-center justify-between mt-1">
-                      <span className={`text-[11px] ${ok ? 'text-[var(--color-success)]' : w > REVIEW_MAX_WORDS ? 'text-[var(--color-danger)]' : 'text-[var(--color-text-tertiary)]'}`}>
-                        {ok ? '✓ Объём подходит' : w > REVIEW_MAX_WORDS ? `Слишком длинно — убери ${w - REVIEW_MAX_WORDS} сл.` : `Ещё ${REVIEW_MIN_WORDS - w} сл. до минимума`}
+                      <span className={`text-[11px] ${ok ? 'text-[var(--color-success)]' : w > lim.max ? 'text-[var(--color-danger)]' : 'text-[var(--color-text-tertiary)]'}`}>
+                        {ok ? '✓ Объём подходит' : w > lim.max ? `Слишком длинно — убери ${w - lim.max} сл.` : `Ещё ${lim.min - w} сл. до минимума`}
                       </span>
-                      <span className="text-[11px] tabular-nums text-[var(--color-text-tertiary)]">{w} / {REVIEW_MIN_WORDS}–{REVIEW_MAX_WORDS} слов</span>
+                      <span className="text-[11px] tabular-nums text-[var(--color-text-tertiary)]">{w} / {lim.min}–{lim.max} слов</span>
                     </div>
                   </div>
                 )
@@ -819,7 +821,7 @@ export default function ProfilePage() {
 
             <button
               onClick={submitReview}
-              disabled={reviewLoading || countWords(reviewText) < REVIEW_MIN_WORDS || countWords(reviewText) > REVIEW_MAX_WORDS}
+              disabled={reviewLoading || countWords(reviewText) < lim.min || countWords(reviewText) > lim.max}
               className="w-full py-3 rounded-xl bg-[var(--color-brand)] hover:bg-[var(--color-brand-hover)] text-[var(--color-text-on-brand)] text-[15px] font-semibold flex items-center justify-center gap-2 disabled:opacity-40 transition-colors"
             >
               {reviewLoading ? (

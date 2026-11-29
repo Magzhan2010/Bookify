@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool, { ensureSchema } from '../../../../lib/db'
 import { requireAuth } from '../../../../lib/auth'
+import { sheetVolume } from '../../../../lib/bookVolume'
 
 /** GET — заявки «читаю свою книгу», ждут подтверждения. */
 export async function GET(req) {
@@ -16,7 +17,12 @@ export async function GET(req) {
         FROM own_book_requests o JOIN users u ON u.id = o.user_id
        WHERE o.status = 'pending'
        ORDER BY o.created_at LIMIT 100`)
-    return NextResponse.json(r.rows)
+    // Слова на странице не указаны — берём из таблицы команды, если книга там есть
+    return NextResponse.json(r.rows.map(x => {
+      if (x.words_per_page) return x
+      const v = sheetVolume(x.title)
+      return v ? { ...x, sheet: v } : x
+    }))
   } catch (err) {
     console.error('[own-books queue]', err)
     return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 })

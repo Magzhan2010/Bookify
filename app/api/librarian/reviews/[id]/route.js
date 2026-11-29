@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { ensureBookVolume } from '../../../../../lib/bookVolume'
 import pool from '../../../../../lib/db'
 import { requireAuth } from '../../../../../lib/auth'
 import { notify } from '../../../../../lib/notify'
@@ -31,7 +32,7 @@ export async function PATCH(req, { params }) {
     await client.query('BEGIN')
 
     const reviewRes = await client.query(
-      `SELECT r.*, b.pages AS book_pages, b.page_coef AS book_coef, u.name AS student_name
+      `SELECT r.*, b.pages AS book_pages, b.page_coef AS book_coef, b.words_per_page AS book_words, b.title AS book_title, u.name AS student_name
        FROM book_reviews r
        JOIN books b ON b.id = r.book_id
        JOIN users u ON u.id = r.user_id
@@ -81,7 +82,13 @@ export async function PATCH(req, { params }) {
     // Страницы не обязательны: без них ученик сейчас получает +5 за отзыв,
     // а монеты за объём придут сами, как только у книги появится число страниц (lib/autoTopup.js)
     const pagesGiven = parseInt(pagesRead) || 0
-    const bookPages = parseInt(review.book_pages) || 0
+    // Страницы и слова на странице берём из карточки книги, а если их нет — из таблицы команды
+    const vol = await ensureBookVolume(client, {
+      id: review.book_id, title: review.book_title, pages: review.book_pages,
+      words_per_page: review.book_words, page_coef: review.book_coef
+    })
+    const bookPages = vol.pages || 0
+    review.book_coef = vol.coef
     if (pagesGiven && !bookPages) {
       await client.query('UPDATE books SET pages = $1, updated_at = NOW() WHERE id = $2 AND (pages IS NULL OR pages = 0)', [pagesGiven, review.book_id])
     }

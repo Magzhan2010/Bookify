@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import pool from '../../../../lib/db'
 import { requireAuth } from '../../../../lib/auth'
+import { sheetVolume } from '../../../../lib/bookVolume'
 
 /**
  * GET /api/librarian/reviews
@@ -37,7 +38,7 @@ export async function GET(req) {
       `SELECT r.*,
               u.name AS student_name, u.avatar_url AS student_avatar, u.class_name AS student_class, u.email AS student_email,
               b.title AS book_title, b.author AS book_author, b.cover_url AS book_cover,
-              b.pages AS book_pages, b.page_coef AS book_coef,
+              b.pages AS book_pages, b.page_coef AS book_coef, b.words_per_page AS book_words, u.role AS author_role,
               br.borrowed_at, br.returned_at, br.own_book,
               rv.name AS reviewer_name,
               (SELECT COALESCE(SUM(up.points), 0) FROM user_points up
@@ -53,7 +54,14 @@ export async function GET(req) {
       params
     )
 
-    return NextResponse.json(result.rows)
+    // Если у книги нет страниц или слов на странице — подсказываем данные из таблицы команды
+    // (при одобрении они сами запишутся в карточку книги)
+    const rows = result.rows.map(r => {
+      if (parseInt(r.book_pages) && parseInt(r.book_words)) return r
+      const v = sheetVolume(r.book_title)
+      return v ? { ...r, sheet: v } : r
+    })
+    return NextResponse.json(rows)
   } catch (err) {
     console.error('Reviews list error:', err)
     return NextResponse.json({ error: err.message }, { status: 500 })

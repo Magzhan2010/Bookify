@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { sheetVolume } from '../../../../../lib/bookVolume'
 import pool from '../../../../../lib/db'
 import { requireAuth } from '../../../../../lib/auth'
 import { notify } from '../../../../../lib/notify'
@@ -45,11 +46,15 @@ export async function PATCH(req, { params }) {
     if (!title || !author || pages < PAGES_MIN || pages > PAGES_MAX) {
       await client.query('ROLLBACK'); return NextResponse.json({ error: 'Проверь название, автора и страницы' }, { status: 400 })
     }
+    // Слова на странице: от ученика, иначе из таблицы команды; коэффициент считается по ним сам
+    const sheet = o.words_per_page ? null : sheetVolume(title)
+    const words = parseInt(o.words_per_page) || sheet?.words || null
+    const coef = coefForWords(words) ?? cleanCoef(body.page_coef) ?? sheet?.coef ?? null
     // Книга ученика: в архиве (в каталоге и выдаче её нет), с владельцем
     const book = await client.query(
       `INSERT INTO books (title, author, pages, cover_url, total_copies, available_copies, owner_id, archived_at, page_coef, words_per_page)
        VALUES ($1, $2, $3, $4, 0, 0, $5, NOW(), $6, $7) RETURNING id`,
-      [title, author, pages, o.photo, o.user_id, coefForWords(o.words_per_page) ?? cleanCoef(body.page_coef), o.words_per_page || null])
+      [title, author, pages, o.photo, o.user_id, coef, words])
     const borrow = await client.query(
       `INSERT INTO borrows (user_id, book_id, status, borrowed_at, due_date, returned_at, issued_by, own_book, notes)
        VALUES ($1, $2, 'returned', NOW(), NULL, NOW(), $3, TRUE, 'Своя книга') RETURNING id`,

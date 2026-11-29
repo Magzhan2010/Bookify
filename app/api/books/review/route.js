@@ -12,7 +12,7 @@ import { reviewLengthError } from '../../../../lib/reviewRules'
  * Правила:
  * - книга должна быть у ученика и возвращена (status = 'returned')
  * - один отзыв на книгу (UNIQUE borrow_id)
- * - от 150 до 300 слов (требования школы, lib/reviewRules.js)
+ * - ученики: 150–300 слов, учителя: 300–800 (lib/reviewRules.js)
  */
 export async function POST(req) {
   const guard = await requireAuth(req)
@@ -24,9 +24,9 @@ export async function POST(req) {
   if (!rating || rating < 1 || rating > 5) {
     return NextResponse.json({ error: 'Поставь оценку от 1 до 5' }, { status: 400 })
   }
-  const lengthError = reviewLengthError(content)
+  const lengthError = reviewLengthError(content, guard.payload.role)
   if (lengthError) return NextResponse.json({ error: lengthError }, { status: 400 })
-  if (content.length > 4000) {
+  if (content.length > 8000) {
     return NextResponse.json({ error: 'Слишком длинный текст' }, { status: 400 })
   }
 
