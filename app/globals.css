@@ -428,6 +428,10 @@ main { animation: pageIn 0.35s cubic-bezier(0.23, 1, 0.32, 1) both; }
 .spotlight { animation: spot 3.2s ease-in-out infinite }
 @keyframes caretBlink { 50% { opacity: 0 } }
 .caret { animation: caretBlink .9s steps(1) infinite; margin-left: 1px }
+@keyframes floatUp { 0%, 100% { transform: translate3d(0, 0, 0) } 50% { transform: translate3d(0, -8px, 0) } }
+.shelf-float { animation: floatUp 3.4s ease-in-out infinite; will-change: transform }
+.cover-float { animation: floatUp 5.5s ease-in-out infinite }
+.card-float { animation: floatUp 5.5s ease-in-out -2.75s infinite }
 @media (prefers-reduced-motion: reduce) {
-  .ribbon-track, .live-ping, .rec-dot, .kenburns, .spotlight, .caret { animation: none }
+  .shelf-float, .cover-float, .card-float, .ribbon-track, .live-ping, .rec-dot, .kenburns, .spotlight, .caret { animation: none }
 }

@@ -23,8 +23,8 @@ export default function Landing({ books = [], feed = [], fontClass = '' }) {
       <Header />
       <main className="overflow-x-clip">
         <Hero books={books.slice(0, 11)} />
-        <Ribbon books={books} />
         <LiveFeed initial={feed} />
+        <Ribbon books={books} />
         <StorySection />
         <Steps />
         <Beyond books={books} />
@@ -99,7 +99,7 @@ function Hero({ books }) {
 
         {book ? (
           <div className="relative mx-auto w-full max-w-[470px] h-[400px] sm:h-[440px]" aria-live="polite">
-            <div className="absolute left-0 sm:left-3 top-2 w-[210px] sm:w-[250px] h-[315px] sm:h-[370px]" style={{ perspective: 1400 }}>
+            <div className="cover-float absolute left-0 sm:left-3 top-2 w-[210px] sm:w-[250px] h-[315px] sm:h-[370px]" style={{ perspective: 1400 }}>
               <AnimatePresence initial={false} mode="wait">
                 <motion.img
                   key={book.id}
@@ -114,7 +114,7 @@ function Hero({ books }) {
                 />
               </AnimatePresence>
             </div>
-            <div className="absolute right-0 bottom-0 w-[220px] sm:w-[250px] rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(31,42,92,0.16)] min-h-[190px]">
+            <div className="card-float absolute right-0 bottom-0 w-[220px] sm:w-[250px] rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(31,42,92,0.16)] min-h-[190px]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={book.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE }} className="flex flex-col gap-2">
                   {book.genre && <span className="text-[13px]" style={{ color: MUTED }}>{book.genre}</span>}
@@ -153,6 +153,7 @@ function Hero({ books }) {
                 aria-pressed={i === active}
                 className="shrink-0 rounded-[3px_6px_6px_3px] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-4 focus-visible:outline-[#1a56db]"
               >
+                <span className="shelf-float block" style={{ animationDelay: `${-((i * 0.53) % 3.4).toFixed(2)}s`, animationDuration: `${3.2 + (i % 4) * 0.35}s` }}>
                 <motion.img
                   src={b.cover}
                   alt=""
@@ -162,6 +163,7 @@ function Hero({ books }) {
                   whileHover={{ y: i === active ? -22 : -10 }}
                   transition={{ type: 'spring', stiffness: 320, damping: 26 }}
                 />
+                </span>
               </motion.button>
             ))}
           </motion.div>
@@ -190,7 +192,7 @@ function Ribbon({ books }) {
   if (books.length < 4) return null
   const row = [...books, ...books]
   return (
-    <section aria-label="Обложки книг каталога" className="pt-16 sm:pt-20 ribbon-mask">
+    <section aria-label="Обложки книг каталога" className="pt-20 sm:pt-24 ribbon-mask">
       <div className="ribbon-track flex gap-4 sm:gap-5 w-max">
         {row.map((b, i) => (
           <img key={i} src={b.cover} alt="" loading="lazy" aria-hidden={i >= books.length}
@@ -295,6 +297,9 @@ const STORY = [
   { when: 'Осень 2026', title: 'Монеты и мерч школы', text: 'По инициативе библиотекаря появилась система мотивации: за прочитанные книги и одобренные отзывы ученики получают монеты и обменивают их на мерч школы.', gold: true }
 ]
 
+const TEAM = ['Margulan', 'Ziyada', 'Olzhas', 'Nursayat']
+const TEAM_COLORS = [BLUE, INK, '#2F6B4F', '#B5502F']
+
 function StorySection() {
   const listRef = useRef(null)
   const { scrollYProgress } = useScroll({ target: listRef, offset: ['start 75%', 'end 60%'] })
@@ -309,6 +314,20 @@ function StorySection() {
           <div className="flex flex-col gap-1">
             <span className="text-[22px] font-semibold" style={serif}>Zhenis Magzhan</span>
             <span className="text-[15px]" style={{ color: MUTED }}>CEO of Bookify and team lead</span>
+          </div>
+          <div className="flex flex-col gap-3">
+            <span className="text-[15px]" style={{ color: INK_SOFT }}>My friends and team</span>
+            <ul className="flex flex-wrap gap-2.5">
+              {TEAM.map((name, i) => (
+                <motion.li key={name}
+                  className="flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full bg-white shadow-[0_6px_16px_rgba(31,42,92,0.08)]"
+                  initial={{ opacity: 0, y: 12 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
+                  transition={{ delay: 0.15 + i * 0.08, duration: 0.5, ease: EASE }}>
+                  <span aria-hidden className="w-8 h-8 rounded-full flex items-center justify-center text-[14px] font-semibold text-white" style={{ background: TEAM_COLORS[i % TEAM_COLORS.length] }}>{name[0]}</span>
+                  <span className="text-[15px] font-medium">{name}</span>
+                </motion.li>
+              ))}
+            </ul>
           </div>
         </Reveal>
 
