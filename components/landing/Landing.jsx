@@ -98,9 +98,9 @@ function Hero({ books }) {
         </motion.div>
 
         {book ? (
-          <div className="flex items-center justify-center gap-6 sm:gap-8 min-h-[360px] sm:min-h-[420px] flex-wrap sm:flex-nowrap" aria-live="polite">
-            <div className="relative w-[200px] sm:w-[250px] h-[300px] sm:h-[370px]" style={{ perspective: 1400 }}>
-              <AnimatePresence initial={false} mode="popLayout">
+          <div className="relative mx-auto w-full max-w-[470px] h-[400px] sm:h-[440px]" aria-live="polite">
+            <div className="absolute left-0 sm:left-3 top-2 w-[210px] sm:w-[250px] h-[315px] sm:h-[370px]" style={{ perspective: 1400 }}>
+              <AnimatePresence initial={false} mode="wait">
                 <motion.img
                   key={book.id}
                   src={book.cover}
@@ -109,12 +109,12 @@ function Hero({ books }) {
                   style={{ boxShadow: '26px 32px 54px rgba(31,42,92,0.30)', transformOrigin: 'left center' }}
                   initial={still ? { opacity: 0 } : { opacity: 0, rotateY: -40, x: 40 }}
                   animate={still ? { opacity: 1 } : { opacity: 1, rotateY: -12, x: 0 }}
-                  exit={still ? { opacity: 0 } : { opacity: 0, rotateY: 10, x: -30 }}
-                  transition={{ duration: 0.7, ease: EASE }}
+                  exit={still ? { opacity: 0 } : { opacity: 0, rotateY: 8, x: -24, transition: { duration: 0.28, ease: 'easeIn' } }}
+                  transition={{ duration: 0.6, ease: EASE }}
                 />
               </AnimatePresence>
             </div>
-            <div className="w-[250px] rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(31,42,92,0.12)] min-h-[190px]">
+            <div className="absolute right-0 bottom-0 w-[220px] sm:w-[250px] rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(31,42,92,0.16)] min-h-[190px]">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={book.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.35, ease: EASE }} className="flex flex-col gap-2">
                   {book.genre && <span className="text-[13px]" style={{ color: MUTED }}>{book.genre}</span>}
