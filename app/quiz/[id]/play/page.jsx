@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ChevronLeft, ChevronRight, Eye, Pause, Play, RotateCcw, Maximize2, Lightbulb, Crown } from 'lucide-react'
 import { api } from '../../../../components/team/ui'
@@ -161,12 +161,14 @@ export default function QuizPlayPage({ params }) {
         <AnimatePresence mode="wait">
           <motion.div key={st.step} className="flex-1 min-h-0 flex"
             initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -18 }} transition={{ duration: 0.45, ease: EASE }}>
+            <FitBox>
             {step.t === 'intro' && <Intro quiz={data.quiz} />}
             {step.t === 'round' && <RoundIntro round={round} n={step.ri + 1} count={steps.filter(s => s.t === 'q' && s.ri === step.ri).length} />}
             {step.t === 'q' && !isClues && <ChoiceQuestion q={q} round={round} step={step} revealed={st.revealed} books={books} />}
             {step.t === 'q' && isClues && <CluesQuestion q={q} round={round} step={step} clue={st.clue} revealed={st.revealed} books={books} />}
             {step.t === 'standings' && <Standings teams={settings.teams} scores={scores} title={`Итоги раунда ${step.ri + 1}`} />}
             {step.t === 'final' && <Final teams={settings.teams} scores={scores} prize={settings.prize} />}
+            </FitBox>
           </motion.div>
         </AnimatePresence>
       </main>
@@ -186,7 +188,7 @@ export default function QuizPlayPage({ params }) {
                   className="flex items-center gap-3 pl-2 pr-5 py-2 rounded-2xl border transition-colors disabled:cursor-default"
                   style={{ background: got ? t.color : PANEL, borderColor: got ? t.color : LINE }}
                   aria-pressed={!!got}
-                  aria-label={`${t.name}: ${scores[t.id]} баллов${q ? `, нажмите, чтобы ${got ? 'убрать' : 'начислить'} ${ptsNow}` : ''}`}
+                  aria-label={`${t.name}: ${scores[t.id]} ${pl(scores[t.id])}${q ? `, нажмите, чтобы ${got ? 'убрать' : 'начислить'} ${ptsNow}` : ''}`}
                 >
                   <span className="w-9 h-9 rounded-xl flex items-center justify-center text-[15px] font-bold" style={{ background: got ? 'rgba(255,255,255,0.25)' : t.color }}>{i + 1}</span>
                   <span className="text-[16px] font-medium">{t.name}</span>
@@ -239,6 +241,32 @@ export default function QuizPlayPage({ params }) {
 }
 
 /* ------------------------------------------------------------------ */
+/** Сцена подстраивается под любой проектор: если вопрос не влезает по высоте — плавно уменьшаем, а не обрезаем. */
+function FitBox({ children }) {
+  const outer = useRef(null)
+  const inner = useRef(null)
+  const [scale, setScale] = useState(1)
+  useLayoutEffect(() => {
+    const fit = () => {
+      const o = outer.current, i = inner.current
+      if (!o || !i) return
+      const k = Math.min(1, o.clientHeight / Math.max(1, i.scrollHeight), o.clientWidth / Math.max(1, i.scrollWidth))
+      setScale(prev => (Math.abs(prev - k) > 0.01 ? k : prev))
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(outer.current); ro.observe(inner.current)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={outer} className="flex-1 min-h-0 min-w-0 relative">
+      <div ref={inner} className="absolute inset-x-0 top-0 min-h-full flex" style={{ transform: `scale(${scale})`, transformOrigin: 'top center' }}>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 function Shell({ children }) {
   return (
     <div className="fixed inset-0 z-[80] flex flex-col overflow-hidden text-white select-none"
