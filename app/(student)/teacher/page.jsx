@@ -7,9 +7,11 @@ import { toast } from 'sonner'
 import { Users, BookOpen, MessageSquareText, Coins, AlertTriangle, Search, Lightbulb, Trash2, Clock } from 'lucide-react'
 import { Button, Skeleton } from '../../../components/ui'
 import UserAvatar from '../../../components/UserAvatar'
+import { Attention, ClassActivity, StudentDrawer } from '../../../components/teacher/ClassInsights'
 
 /**
  * Кабинет учителя: как читает класс и советы книг ученикам.
+ * Классный руководитель по своему классу видит всё: ленту, отзывы, просрочки, недели, историю каждого ученика.
  */
 async function api(url, method = 'GET', body) {
   const res = await fetch(url, {
@@ -28,6 +30,13 @@ export default function TeacherPage() {
   const [cls, setCls] = useState('')
   const [data, setData] = useState(null)
   const [denied, setDenied] = useState('')
+  const [insights, setInsights] = useState(null)
+  const [openId, setOpenId] = useState(null)
+
+  // Подробная активность — только по своему классу (где учитель — классный руководитель)
+  useEffect(() => { api('/api/teacher/class/insights').then(setInsights).catch(() => setInsights(false)) }, [])
+  const own = insights && data?.class_name && insights.class_name === data.class_name
+  const close = useCallback(() => setOpenId(null), [])
 
   const load = useCallback(async () => {
     try {
@@ -60,6 +69,11 @@ export default function TeacherPage() {
           <h1 className="text-[30px] sm:text-[36px] font-extrabold tracking-tight text-[var(--color-text-primary)]">
             {data?.class_name ? `${data.class_name} класс` : 'Мой класс'}
           </h1>
+          {data?.class_name && (
+            <p className="text-[13px] text-[var(--color-text-tertiary)] mt-1">
+              {own ? 'Вы классный руководитель — нажмите на ученика, чтобы увидеть его книги и отзывы.' : insights ? 'Это не ваш класс: здесь только общая сводка.' : ''}
+            </p>
+          )}
         </div>
         {data?.classes?.length > 0 && (
           <select value={cls} onChange={e => setCls(e.target.value)} className="px-4 py-2.5 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[14px] text-[var(--color-text-primary)]" aria-label="Класс">
@@ -80,7 +94,8 @@ export default function TeacherPage() {
             <Tile icon={MessageSquareText} label="Отзывов" value={s.reviews} />
             <Tile icon={Coins} label="Монет за месяц" value={s.coins_month} />
           </section>
-          {s.idle > 0 && (
+          {own && <Attention data={insights} onOpen={setOpenId} />}
+          {s.idle > 0 && !own && (
             <p className="mb-5 text-[13px] text-[#b86e00] bg-[#ff9500]/10 rounded-2xl px-4 py-3">
               {s.idle} учеников ещё не взяли ни одной книги — можно посоветовать им что-нибудь ниже.
             </p>
@@ -90,7 +105,10 @@ export default function TeacherPage() {
               const idle = st.reading === 0 && st.finished === 0
               return (
                 <motion.div key={st.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 15) * 0.02 }}
-                  className="p-4 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border)]">
+                  role={own ? 'button' : undefined} tabIndex={own ? 0 : undefined}
+                  onClick={own ? () => setOpenId(st.id) : undefined}
+                  onKeyDown={own ? e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpenId(st.id) } } : undefined}
+                  className={`p-4 rounded-2xl bg-[var(--color-bg-card)] border border-[var(--color-border)] ${own ? 'cursor-pointer hover:border-[var(--color-brand)]/40 hover:-translate-y-0.5 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand)]' : ''}`}>
                   <div className="flex items-center gap-3">
                     <UserAvatar src={st.avatar_url} name={st.name} className="w-10 h-10 rounded-full bg-[var(--color-brand)] text-white font-semibold text-[14px]" />
                     <div className="min-w-0 flex-1">
@@ -110,9 +128,11 @@ export default function TeacherPage() {
               )
             })}
           </div>
+          {own && <ClassActivity data={insights} onOpen={setOpenId} />}
         </>
       )}
 
+      <StudentDrawer id={openId} onClose={close} api={api} />
       <Recommend classes={data?.classes || []} defaultClass={data?.class_name || ''} />
     </main>
   )
