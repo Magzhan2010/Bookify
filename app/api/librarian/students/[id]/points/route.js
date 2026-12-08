@@ -11,6 +11,7 @@ import { notify } from '../../../../../../lib/notify'
  *   { action: 'revert', pointId, note? }   — отменить ошибочное начисление (обратная запись той же датой,
  *                                             поэтому месяц/сезон считаются честно; второй раз не отменить)
  *   { action: 'deduct', amount, note }     — списать N монет с причиной
+ *   { action: 'add', amount, note }        — начислить N монет вручную, когда вышло недоразумение (не себе)
  * Записи не удаляются — видно, кто и когда исправил.
  */
 export async function GET(req, { params }) {
@@ -65,6 +66,20 @@ export async function POST(req, { params }) {
         kind: 'points_removed', title: `−${p.points} монет`,
         body: `Отменено начисление: ${p.description || p.reason}${note ? `. ${note}` : ''}`, link: '/profile'
       })
+    } else if (body?.action === 'add') {
+      const amount = parseInt(body.amount)
+      if (!amount || amount < 1 || amount > 500) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'Сколько монет начислить? (1–500)' }, { status: 400 }) }
+      if (!note) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'Напиши причину — ученик её увидит' }, { status: 400 }) }
+      // Правило команды: себе монеты не начисляем
+      if (userId === guard.payload.id) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'Себе начислять монеты нельзя — попроси библиотекаря или тимлида' }, { status: 403 }) }
+      const u = await client.query(`SELECT role FROM users WHERE id = $1`, [userId])
+      if (!u.rows[0] || !['student', 'teacher'].includes(u.rows[0].role)) {
+        await client.query('ROLLBACK'); return NextResponse.json({ error: 'Монеты начисляются только ученикам и учителям' }, { status: 400 })
+      }
+      await client.query(
+        `INSERT INTO user_points (user_id, points, reason, description, created_by) VALUES ($1, $2, 'adjust', $3, $4)`,
+        [userId, amount, `Начислено вручную: ${note}`, guard.payload.id])
+      await notify(client, userId, { kind: 'points_added', title: `+${amount} монет`, body: note, link: '/profile' })
     } else if (body?.action === 'deduct') {
       const amount = parseInt(body.amount)
       if (!amount || amount < 1 || amount > 1000) { await client.query('ROLLBACK'); return NextResponse.json({ error: 'Сколько монет списать? (1–1000)' }, { status: 400 }) }
