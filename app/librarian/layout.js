@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutDashboard, BookMarked, ArrowDownToLine, Search,
-  Users, History, BarChart3, LogOut, BookOpen, Library, PlusCircle, ArrowUpRight, Gift, Trophy, Quote, Users2, ShoppingBag, GraduationCap, Megaphone, Sparkles
+  Users, History, BarChart3, LogOut, BookOpen, Library, PlusCircle, ArrowUpRight, Gift, Trophy, Quote, Users2, ShoppingBag, GraduationCap, Megaphone
 } from 'lucide-react'
 import { ThemeToggle } from '../../components/ThemeContext'
 import { useTeamMe } from '../../lib/useTeamMe'
@@ -24,8 +24,7 @@ const navGroups = [
       { href: '/librarian/issue', label: 'Выдать книгу', icon: BookOpen },
       { href: '/librarian/returns', label: 'Принять возврат', icon: ArrowDownToLine },
       { href: '/librarian/orders', label: 'Заказы призов', icon: Gift, badge: 'orders' },
-      { href: '/team/meetings', label: 'Созвать собрание', icon: Megaphone },
-      { href: '/team/quiz', label: 'Quiz Books', icon: Sparkles }
+      { href: '/team/meetings', label: 'Созвать собрание', icon: Megaphone }
     ]
   },
   {
