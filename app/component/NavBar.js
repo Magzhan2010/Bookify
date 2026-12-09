@@ -154,7 +154,7 @@ const Navbar = () => {
                 href="/register"
                 className="px-4 py-2 rounded-xl bg-[var(--color-brand)] hover:bg-[var(--color-brand-hover)] text-white text-[14px] font-medium transition-colors"
               >
-                Регистрация
+                Для учителей
               </Link>
             </>
           )}
@@ -224,7 +224,7 @@ const Navbar = () => {
             {!user && (
               <div className="flex gap-2 mt-2">
                 <Link href="/login" className="flex-1 py-3 rounded-xl border border-[var(--color-border)] text-center font-medium text-[var(--color-text-primary)]">Войти</Link>
-                <Link href="/register" className="flex-1 py-3 rounded-xl bg-[var(--color-brand)] text-white text-center font-medium">Регистрация</Link>
+                <Link href="/register" className="flex-1 py-3 rounded-xl bg-[var(--color-brand)] text-white text-center font-medium">Для учителей</Link>
               </div>
             )}
           </motion.div>

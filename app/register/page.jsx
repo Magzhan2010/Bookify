@@ -1,6 +1,5 @@
 'use client'
 
-import { GRADES } from '../../lib/classes'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -15,8 +14,6 @@ export default function Register() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [className, setClassName] = useState('')
-  const [isTeacher, setIsTeacher] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
 
@@ -30,12 +27,12 @@ export default function Register() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, className: isTeacher ? '' : className, isTeacher })
+        body: JSON.stringify({ name, email, password, isTeacher: true })
       })
       const data = await res.json()
 
       if (data.success) {
-        toast.success(isTeacher ? 'Аккаунт создан. Библиотекарь подтвердит, что вы учитель' : 'Аккаунт создан')
+        toast.success('Аккаунт создан. Библиотекарь подтвердит, что вы учитель')
         setTimeout(() => router.push('/login'), 800)
       } else {
         toast.error(data.error || 'Не удалось зарегистрироваться', { duration: 6000 })
@@ -90,43 +87,22 @@ export default function Register() {
 
         <div className="bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-[24px] p-9 shadow-[var(--shadow-soft)]">
           <h1 className="text-[28px] font-semibold tracking-tight mb-1 text-[var(--color-text-primary)]">
-            Создать аккаунт
+            Регистрация учителя
           </h1>
-          <p className="text-[15px] text-[var(--color-text-secondary)] mb-7">
-            Присоединяйся к читателям DLS
+          <p className="text-[15px] text-[var(--color-text-secondary)] mb-3">
+            Кабинет учителя откроется после подтверждения библиотекарем.
+          </p>
+          <p className="text-[13px] text-[var(--color-text-secondary)] mb-7 rounded-xl bg-[var(--color-bg-soft)] px-3.5 py-2.5">
+            Ученик? Сам регистрироваться не нужно — логин и пароль выдаёт библиотекарь.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <Field label="Имя" value={name} onChange={setName} />
             <Field label="Email" type="email" value={email} onChange={setEmail} />
             <Field label="Пароль" type="password" value={password} onChange={setPassword} />
-            <div className="flex p-1 rounded-xl bg-[var(--color-bg-soft)]">
-              {[[false, 'Я ученик'], [true, 'Я учитель']].map(([v, l]) => (
-                <button
-                  key={l}
-                  type="button"
-                  onClick={() => setIsTeacher(v)}
-                  className={`flex-1 py-2 rounded-lg text-[13px] font-medium transition-colors ${isTeacher === v ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] shadow-sm' : 'text-[var(--color-text-secondary)]'}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            {!isTeacher && (
-              <div>
-                <label htmlFor="reg-class" className="block text-[13px] text-[var(--color-text-primary)] font-medium mb-1.5">Класс</label>
-                <select id="reg-class" required value={className} onChange={e => setClassName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[15px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-4 focus:ring-[var(--color-brand-soft)] transition-all">
-                  <option value="" disabled>Выбери класс</option>
-                  {GRADES.map(g => <option key={g} value={g}>{g} класс</option>)}
-                </select>
-              </div>
-            )}
-            {isTeacher && (
-              <p className="text-[12px] text-[var(--color-text-tertiary)] -mt-1">
-                Укажите класс, где вы классный руководитель. Кабинет учителя откроется после подтверждения библиотекарем.
-              </p>
-            )}
+            <p className="text-[12px] text-[var(--color-text-tertiary)] -mt-1">
+              Класс, где вы классный руководитель, укажет библиотекарь при подтверждении.
+            </p>
 
             <motion.button
               whileTap={{ scale: 0.98 }}
@@ -134,7 +110,7 @@ export default function Register() {
               disabled={loading}
               className="w-full bg-[var(--color-brand)] hover:bg-[var(--color-brand-hover)] text-[var(--color-text-on-brand)] text-[15px] font-medium py-3 rounded-xl flex items-center justify-center gap-2 disabled:opacity-50 transition-colors mt-2"
             >
-              {loading ? <Loader2 size={18} className="animate-spin" /> : <>Создать аккаунт <ArrowRight size={16} /></>}
+              {loading ? <Loader2 size={18} className="animate-spin" /> : <>Зарегистрироваться <ArrowRight size={16} /></>}
             </motion.button>
           </form>
 

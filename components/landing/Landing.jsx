@@ -50,7 +50,7 @@ function Header() {
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Link href="/register" className="hidden sm:inline-flex px-4 py-2.5 rounded-full text-[15px] font-medium hover:bg-[#1f2a5c]/[0.06] transition-colors">Регистрация</Link>
+          <Link href="/register" className="hidden sm:inline-flex px-4 py-2.5 rounded-full text-[15px] font-medium hover:bg-[#1f2a5c]/[0.06] transition-colors">Для учителей</Link>
           <Link href="/login" className="px-5 py-2.5 rounded-full text-[15px] font-medium text-white transition-transform hover:-translate-y-px" style={{ background: INK }}>Войти</Link>
         </div>
       </div>
@@ -93,7 +93,7 @@ function Hero({ books }) {
           </motion.p>
           <motion.div variants={fadeUp} className="flex flex-wrap gap-3">
             <Link href="/login" className="px-7 py-4 rounded-full text-white text-[16px] font-medium transition-transform hover:-translate-y-0.5" style={{ background: BLUE, boxShadow: '0 10px 30px rgba(26,86,219,0.3)' }}>Войти в кабинет</Link>
-            <Link href="/register" className="px-7 py-4 rounded-full text-[16px] font-medium border transition-colors hover:bg-white" style={{ background: 'rgba(255,255,255,0.6)', borderColor: 'rgba(31,42,92,0.15)' }}>Создать аккаунт</Link>
+            <a href="#steps" className="px-7 py-4 rounded-full text-[16px] font-medium border transition-colors hover:bg-white" style={{ background: 'rgba(255,255,255,0.6)', borderColor: 'rgba(31,42,92,0.15)' }}>Как это работает</a>
           </motion.div>
         </motion.div>
 
@@ -558,7 +558,7 @@ function FinalCta() {
           <h2 className="text-[34px] sm:text-[44px] leading-[1.1] font-medium text-white max-w-[14em]" style={serif}>Твоя следующая книга уже стоит на полке</h2>
           <div className="flex flex-wrap gap-3">
             <Link href="/login" className="px-8 py-4 rounded-full text-[17px] font-semibold transition-transform hover:-translate-y-0.5" style={{ background: GOLD, color: INK }}>Войти в кабинет</Link>
-            <Link href="/register" className="px-8 py-4 rounded-full text-[17px] font-semibold text-white border border-white/40 hover:bg-white/10 transition-colors">Регистрация</Link>
+            <Link href="/register" className="px-8 py-4 rounded-full text-[17px] font-semibold text-white border border-white/40 hover:bg-white/10 transition-colors">Регистрация для учителей</Link>
           </div>
         </div>
       </Reveal>

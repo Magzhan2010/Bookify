@@ -180,9 +180,9 @@ export default function Login() {
           </form>
 
           <p className="text-center text-[14px] text-[var(--color-text-secondary)] mt-6">
-            Нет аккаунта?{' '}
+            Нет аккаунта? Ученикам его выдаёт библиотекарь.{' '}
             <Link href="/register" className="text-[var(--color-brand)] font-medium hover:underline">
-              Зарегистрироваться
+              Регистрация для учителей
             </Link>
           </p>
         </div>

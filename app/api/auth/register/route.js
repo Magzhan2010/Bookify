@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server'
-import { normalizeClass } from '../../../../lib/classes'
 import pool, { ensureSchema } from '../../../../lib/db'
 import bcrypt from 'bcryptjs'
 import { detectRoleFromEmail } from '../../../../lib/auth'
 
+/**
+ * POST /api/auth/register — самостоятельная регистрация только для учителей (и библиотекаря из LIBRARIAN_EMAILS).
+ * Ученикам аккаунт выдаёт библиотекарь — так в базу не попадают ученики с неверным классом и чужие люди.
+ */
 export async function POST(req) {
-  const { name, email, password, className, isTeacher } = await req.json()
+  const { name, email, password, isTeacher } = await req.json()
 
   if (!name || !email || !password) {
     return NextResponse.json(
@@ -36,19 +39,17 @@ export async function POST(req) {
 
     const hash = await bcrypt.hash(password, 10)
     let role = detectRoleFromEmail(email)
-    // Учитель регистрируется сам, но кабинет откроется после подтверждения библиотекарем
-    const pending = role !== 'librarian' && isTeacher === true
-    if (pending) role = 'teacher'
-    // Ученик выбирает класс из списка (5–11); свободный текст давал «1», «7 а» и т. п.
-    const cls = role === 'student' ? normalizeClass(className) : ''
-    if (role === 'student' && !cls) {
-      return NextResponse.json({ error: 'Выбери свой класс' }, { status: 400 })
+    if (role !== 'librarian' && isTeacher !== true) {
+      return NextResponse.json({ error: 'Ученики не регистрируются сами — аккаунт выдаёт библиотекарь.' }, { status: 403 })
     }
+    // Учитель регистрируется сам, но кабинет откроется после подтверждения библиотекарем
+    const pending = role !== 'librarian'
+    if (pending) role = 'teacher'
 
     await pool.query(
       `INSERT INTO users (name, email, password, role, class_name, teacher_pending)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [name, email, hash, role, cls || null, pending]
+      [name, email, hash, role, null, pending]
     )
 
     return NextResponse.json({ success: true, role })
