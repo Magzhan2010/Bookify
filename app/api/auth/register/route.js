@@ -8,7 +8,12 @@ import { detectRoleFromEmail } from '../../../../lib/auth'
  * Ученикам аккаунт выдаёт библиотекарь — так в базу не попадают ученики с неверным классом и чужие люди.
  */
 export async function POST(req) {
-  const { name, email, password, isTeacher } = await req.json()
+  const { name, email, password, isTeacher, website } = await req.json()
+
+  // Скрытое поле: человек его не видит и не заполняет, бот — заполняет
+  if (website) {
+    return NextResponse.json({ error: 'Регистрация отклонена' }, { status: 400 })
+  }
 
   if (!name || !email || !password) {
     return NextResponse.json(
@@ -25,6 +30,19 @@ export async function POST(req) {
 
   try {
     await ensureSchema()
+
+    // Не больше 3 попыток в час с одного адреса и не больше 20 новых заявок учителей в сутки
+    const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
+    const recent = await pool.query(
+      `SELECT
+         (SELECT COUNT(*) FROM register_attempts WHERE ip = $1 AND created_at > NOW() - INTERVAL '1 hour')::int AS by_ip,
+         (SELECT COUNT(*) FROM users WHERE teacher_pending AND created_at > NOW() - INTERVAL '1 day')::int AS pending_day`,
+      [ip])
+    if (recent.rows[0].by_ip >= 3 || recent.rows[0].pending_day >= 20) {
+      return NextResponse.json({ error: 'Слишком много попыток регистрации. Попробуйте позже.' }, { status: 429 })
+    }
+    await pool.query('INSERT INTO register_attempts (ip) VALUES ($1)', [ip])
+    await pool.query(`DELETE FROM register_attempts WHERE created_at < NOW() - INTERVAL '2 days'`)
 
     const exists = await pool.query(
       'SELECT id FROM users WHERE LOWER(email) = LOWER($1)',

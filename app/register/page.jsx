@@ -15,6 +15,7 @@ export default function Register() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [website, setWebsite] = useState('') // скрытое поле-ловушка для ботов
   const router = useRouter()
 
   const handleSubmit = async (e) => {
@@ -27,7 +28,7 @@ export default function Register() {
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, isTeacher: true })
+        body: JSON.stringify({ name, email, password, isTeacher: true, website })
       })
       const data = await res.json()
 
@@ -97,6 +98,9 @@ export default function Register() {
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
+            <input type="text" name="website" value={website} onChange={e => setWebsite(e.target.value)}
+              tabIndex={-1} autoComplete="off" aria-hidden="true"
+              style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }} />
             <Field label="Имя" value={name} onChange={setName} />
             <Field label="Email" type="email" value={email} onChange={setEmail} />
             <Field label="Пароль" type="password" value={password} onChange={setPassword} />

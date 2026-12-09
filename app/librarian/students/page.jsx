@@ -11,6 +11,7 @@ import PasswordsModal from '../../../components/librarian/PasswordsModal'
 import CredentialsModal from '../../../components/librarian/CredentialsModal'
 import DeleteStudent from '../../../components/librarian/DeleteStudent'
 import ClassCheck from '../../../components/librarian/ClassCheck'
+import EmptyAccounts from '../../../components/librarian/EmptyAccounts'
 import { useTeamMe } from '../../../lib/useTeamMe'
 import { Search, UserPlus, Mail, X, User, AlertTriangle, BookOpen, Check, KeyRound, Trash2, Eye } from 'lucide-react'
 
@@ -19,6 +20,7 @@ export default function StudentsPage() {
   const { team, base } = useArea()
   const [students, setStudents] = useState([])
   const [loading, setLoading] = useState(true)
+  const [checkKey, setCheckKey] = useState(0)
   const [search, setSearch] = useState('')
   const [classFilter, setClassFilter] = useState('')
   const [showAddModal, setShowAddModal] = useState(false)
@@ -92,7 +94,8 @@ export default function StudentsPage() {
         </div>
       </div>
 
-      <ClassCheck canFix={!team} onChanged={fetchStudents} />
+      <EmptyAccounts canDelete={!team} onChanged={() => { fetchStudents(); setCheckKey(k => k + 1) }} />
+      <ClassCheck key={checkKey} canFix={!team} onChanged={fetchStudents} />
 
       <div className="flex flex-col md:flex-row gap-3 mb-5">
         <div className="relative flex-1">
