@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { normalizeClass } from '../../../../lib/classes'
 import bcrypt from 'bcryptjs'
 import pool from '../../../../lib/db'
 import { requireAuth } from '../../../../lib/auth'
@@ -87,6 +88,8 @@ export async function POST(req) {
       { status: 400 }
     )
   }
+  const cls = normalizeClass(className)
+  if (cls === null) return NextResponse.json({ error: 'Класс — номер от 5 до 11, можно с буквой: «9» или «9А»' }, { status: 400 })
 
   try {
     const exists = await pool.query(
@@ -108,7 +111,7 @@ export async function POST(req) {
       `INSERT INTO users (name, email, password, role, class_name, phone, password_view)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id, name, email, role, class_name, phone, created_at`,
-      [name, email, hash, role, className || null, phone || null, sealPassword(password)]
+      [name, email, hash, role, cls || null, phone || null, sealPassword(password)]
     )
 
     return NextResponse.json({ success: true, student: insert.rows[0] })

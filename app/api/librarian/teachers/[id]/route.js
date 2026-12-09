@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { normalizeClass } from '../../../../../lib/classes'
 import pool from '../../../../../lib/db'
 import { requireAuth } from '../../../../../lib/auth'
 import { notify } from '../../../../../lib/notify'
@@ -15,7 +16,8 @@ export async function PATCH(req, { params }) {
   const id = parseInt((await params).id)
   let body
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Неверный запрос' }, { status: 400 }) }
-  const cls = 'className' in (body || {}) ? (String(body.className || '').trim().slice(0, 40) || null) : undefined
+  // Тот же вид, что у учеников («9 а» → «9А»), иначе кабинет классного руководителя не найдёт свой класс
+  const cls = 'className' in (body || {}) ? (normalizeClass(body.className) || String(body.className || '').trim().slice(0, 40) || null) : undefined
 
   try {
     let r

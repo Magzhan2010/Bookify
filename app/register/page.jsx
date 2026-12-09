@@ -1,5 +1,6 @@
 'use client'
 
+import { GRADES } from '../../lib/classes'
 import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
@@ -111,7 +112,16 @@ export default function Register() {
                 </button>
               ))}
             </div>
-            {!isTeacher && <Field label="Класс" value={className} onChange={setClassName} />}
+            {!isTeacher && (
+              <div>
+                <label htmlFor="reg-class" className="block text-[13px] text-[var(--color-text-primary)] font-medium mb-1.5">Класс</label>
+                <select id="reg-class" required value={className} onChange={e => setClassName(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[15px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand)] focus:ring-4 focus:ring-[var(--color-brand-soft)] transition-all">
+                  <option value="" disabled>Выбери класс</option>
+                  {GRADES.map(g => <option key={g} value={g}>{g} класс</option>)}
+                </select>
+              </div>
+            )}
             {isTeacher && (
               <p className="text-[12px] text-[var(--color-text-tertiary)] -mt-1">
                 Укажите класс, где вы классный руководитель. Кабинет учителя откроется после подтверждения библиотекарем.

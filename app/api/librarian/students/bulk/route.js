@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { normalizeClass } from '../../../../../lib/classes'
 import bcrypt from 'bcryptjs'
 import pool from '../../../../../lib/db'
 import { requireAuth } from '../../../../../lib/auth'
@@ -29,7 +30,8 @@ export async function POST(req) {
   const rows = input
     .map(s => ({
       name: String(s?.name || '').trim().replace(/\s+/g, ' ').slice(0, 120),
-      className: String(s?.className || '').trim().slice(0, 40) || null,
+      // «9 а» → «9А»; если класс не распознан, оставляем как есть — его покажет «Проверка классов»
+      className: normalizeClass(s?.className) || String(s?.className || '').trim().slice(0, 40) || null,
       email: String(s?.email || '').trim().toLowerCase().slice(0, 200) || null
     }))
     .filter(s => s.name)

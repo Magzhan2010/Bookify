@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { normalizeClass } from '../../../../../lib/classes'
 import bcrypt from 'bcryptjs'
 import pool from '../../../../../lib/db'
 import { requireAuth } from '../../../../../lib/auth'
@@ -119,8 +120,10 @@ export async function PATCH(req, { params }) {
       values.push(String(name).trim())
     }
     if (className !== undefined) {
+      const cls = normalizeClass(className)
+      if (cls === null) return NextResponse.json({ error: 'Класс — номер от 5 до 11, можно с буквой: «9» или «9А»' }, { status: 400 })
       fields.push(`class_name = $${i++}`)
-      values.push(className || null)
+      values.push(cls || null)
     }
     if (phone !== undefined) {
       fields.push(`phone = $${i++}`)

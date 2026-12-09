@@ -10,6 +10,7 @@ import AddStudentsModal from '../../../components/librarian/AddStudentsModal'
 import PasswordsModal from '../../../components/librarian/PasswordsModal'
 import CredentialsModal from '../../../components/librarian/CredentialsModal'
 import DeleteStudent from '../../../components/librarian/DeleteStudent'
+import ClassCheck from '../../../components/librarian/ClassCheck'
 import { useTeamMe } from '../../../lib/useTeamMe'
 import { Search, UserPlus, Mail, X, User, AlertTriangle, BookOpen, Check, KeyRound, Trash2, Eye } from 'lucide-react'
 
@@ -90,6 +91,8 @@ export default function StudentsPage() {
         </button>
         </div>
       </div>
+
+      <ClassCheck canFix={!team} onChanged={fetchStudents} />
 
       <div className="flex flex-col md:flex-row gap-3 mb-5">
         <div className="relative flex-1">

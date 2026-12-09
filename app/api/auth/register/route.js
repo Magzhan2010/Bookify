@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { normalizeClass } from '../../../../lib/classes'
 import pool, { ensureSchema } from '../../../../lib/db'
 import bcrypt from 'bcryptjs'
 import { detectRoleFromEmail } from '../../../../lib/auth'
@@ -38,11 +39,16 @@ export async function POST(req) {
     // Учитель регистрируется сам, но кабинет откроется после подтверждения библиотекарем
     const pending = role !== 'librarian' && isTeacher === true
     if (pending) role = 'teacher'
+    // Ученик выбирает класс из списка (5–11); свободный текст давал «1», «7 а» и т. п.
+    const cls = role === 'student' ? normalizeClass(className) : ''
+    if (role === 'student' && !cls) {
+      return NextResponse.json({ error: 'Выбери свой класс' }, { status: 400 })
+    }
 
     await pool.query(
       `INSERT INTO users (name, email, password, role, class_name, teacher_pending)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [name, email, hash, role, className || null, pending]
+      [name, email, hash, role, cls || null, pending]
     )
 
     return NextResponse.json({ success: true, role })
