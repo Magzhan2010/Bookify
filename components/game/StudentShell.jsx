@@ -91,6 +91,11 @@ export default function StudentShell({ children }) {
       <div className="min-h-screen">
         <Sidebar user={user} isStudent={isStudent} />
         <div className="lg:pl-[256px] pb-20 lg:pb-0 min-w-0">
+          {/* На телефоне бокового меню нет — логотип наверху страницы */}
+          <Link href="/profile" className="lg:hidden flex items-center gap-2 px-4 sm:px-6 pt-4" aria-label="Bookify — мой кабинет">
+            <Image src="/lb_logo.png" width={34} height={34} alt="" className="w-[34px] h-[34px] object-contain" />
+            <span className="font-book text-[20px] font-semibold text-[var(--color-text-primary)]">Bookify</span>
+          </Link>
           <MeetingBanner className="mx-4 sm:mx-6 lg:mx-8 mt-4" />
           {children}
         </div>
