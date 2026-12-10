@@ -375,7 +375,7 @@ export default function ProfilePage() {
           </motion.div>
         </div>
 
-        <div className="flex gap-1 mb-5 p-1 bg-[var(--color-bg-soft)] rounded-xl w-fit overflow-x-auto">
+        <div className="flex gap-1 mb-5 p-1 bg-[var(--color-bg-soft)] rounded-xl w-fit max-w-full overflow-x-auto no-scrollbar">
           {TABS.map(tab => {
             const Icon = tab.icon
             const count =

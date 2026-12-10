@@ -302,7 +302,8 @@ export function RewardMoment({ userId, history, balance, onDone }) {
   }
   const stack = reward.total >= 25 ? [5, 10, 25] : reward.total >= 10 ? [5, 10] : [5]
 
-  // В body: у предков страницы бывает transform, и тогда fixed считается от них, а не от окна
+  // Не внутри страницы: у её обёртки бывает transform, и тогда fixed считается от неё, а не от окна.
+  // Корень кабинета — без transform и со шрифтами «бумажного» стиля
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1f2a5c]/30 backdrop-blur-[2px]" onKeyDown={e => e.key === 'Escape' && close()}>
       <div role="dialog" aria-modal="true" aria-labelledby="reward-title" className="relative w-full max-w-[460px] rounded-[28px] bg-[var(--color-bg-card)] p-6 sm:p-7 shadow-[0_24px_60px_rgba(31,42,92,0.25)]">
@@ -341,6 +342,6 @@ export function RewardMoment({ userId, history, balance, onDone }) {
         </button>
       </div>
     </div>,
-    document.body
+    document.querySelector('.cabinet-paper') || document.body
   )
 }
