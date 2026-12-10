@@ -435,3 +435,28 @@ main { animation: pageIn 0.35s cubic-bezier(0.23, 1, 0.32, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .shelf-float, .cover-float, .card-float, .ribbon-track, .live-ping, .rec-dot, .kenburns, .spotlight, .caret { animation: none }
 }
+
+/* ---------- Кабинет ученика: та же «бумага», что на главной, но спокойнее. Только в светлой теме ---------- */
+html:not(.dark) .cabinet-paper {
+  --color-bg: #F2EFE7;
+  --color-bg-soft: #ECE7DB;
+  --color-bg-card: #FFFDF8;
+  --color-text-primary: #1f2a5c;
+  --color-text-secondary: #4a5380;
+  --color-text-tertiary: #5a6390;
+  --color-border: rgba(31, 42, 92, 0.1);
+  --color-border-strong: rgba(31, 42, 92, 0.2);
+  --color-brand-soft: #E3ECFB;
+  background-color: #F2EFE7;
+}
+.cabinet-paper { font-family: var(--font-onest), var(--font-sans); }
+.cabinet-paper .font-book, .cabinet-paper h1, .cabinet-paper h2 { font-family: var(--font-literata), Georgia, serif; font-weight: 500; letter-spacing: -0.01em }
+/* Монеты в кабинете — синие, в цвет карточек «School rewards» */
+.coin-tint { background: #E3ECFB; color: #13306e }
+.dark .coin-tint { background: rgba(91, 141, 239, 0.14); color: #dbe6ff }
+/* Момент награды: карточки-монеты улетают к балансу */
+@keyframes coinFly { 0% { transform: translate(0, 0) scale(1) rotate(0); opacity: 1 } 70% { opacity: 1 } 100% { transform: translate(var(--dx), -260px) scale(.45) rotate(var(--r)); opacity: 0 } }
+.coin-fly { animation: coinFly .9s cubic-bezier(.3,.7,.2,1) both }
+@keyframes stampIn { 0% { transform: rotate(-6deg) scale(1.5); opacity: 0 } 100% { transform: rotate(-6deg) scale(1); opacity: 1 } }
+.stamp-in { animation: stampIn .45s cubic-bezier(.3,1.5,.5,1) both }
+@media (prefers-reduced-motion: reduce) { .coin-fly { animation: none; opacity: 0 } .stamp-in { animation: none } }

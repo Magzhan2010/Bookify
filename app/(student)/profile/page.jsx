@@ -5,7 +5,7 @@ import { motion } from 'framer-motion'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
-  BookOpen, Heart, CheckCircle, Clock, Target,
+  BookOpen, Heart, CheckCircle, Clock,
   Trophy, Library, X, Sparkles, BellOff, PenLine, Star, Send, Award, Loader2,
   Settings, User, KeyRound, Save, Camera
 } from 'lucide-react'
@@ -25,6 +25,7 @@ import { LangSwitch } from '../../../lib/i18n'
 import { REVIEW_CRITERIA, reviewLimits, lengthCriterion, countWords } from '../../../lib/reviewRules'
 import { TROPHY_NOTE } from '../../../lib/trophy'
 import OwnBooks from '../../../components/OwnBooks'
+import { CabinetHeader, NowReading, YearShelf, WaitingReviews, Recommendations, RewardMoment, readThisYear } from '../../../components/profile/CabinetHome'
 
 const TABS = [
   { key: 'reading', label: 'На руках', icon: BookOpen },
@@ -49,6 +50,7 @@ export default function ProfilePage() {
   const [toReview, setToReview] = useState([])
   const [shelf, setShelf] = useState([])
   const [favorites, setFavorites] = useState([])
+  const [recs, setRecs] = useState([])
   const [stats, setStats] = useState(null)
   const [readingGoal, setReadingGoal] = useState(12)
   const [activeTab, setActiveTab] = useState('reading')
@@ -88,6 +90,7 @@ export default function ProfilePage() {
       setToReview(p.submitted || [])
       setStats(p.stats)
       setReadingGoal(p.reading_goal || 12)
+      setRecs(p.recommendations || [])
 
       if (fav.ok) {
         const f = await fav.json()
@@ -258,134 +261,55 @@ export default function ProfilePage() {
 
   if (!userData) return null
 
-  const finishedCount = parseInt(stats?.books_finished || 0)
   const genresCount = parseInt(stats?.genres_count || 0)
-  const progress = readingGoal ? Math.min(100, Math.round((finishedCount / readingGoal) * 100)) : 0
 
+  const isPlayer = userData.role === 'student' || userData.role === 'teacher'
+  const yearRead = readThisYear(shelf)
   const monthlyData = buildMonthlyData(shelf)
   const genreData = buildGenreData(shelf)
 
   return (
-    <div className="min-h-screen bg-[var(--color-bg-card)] text-[var(--color-text-primary)]">
-      <Navbar onBack={() => router.push('/library')} />
+    <div className="min-h-screen text-[var(--color-text-primary)]">
+      <main className="max-w-[1180px] mx-auto px-4 sm:px-6 lg:px-10 pt-6 sm:pt-9 pb-20">
+        <CabinetHeader
+          user={userData}
+          balance={isPlayer ? points.available : null}
+          readCount={yearRead.length}
+          onAvatar={() => setAvatarOpen(true)}
+        />
+        <AvatarPicker
+          open={avatarOpen}
+          onClose={() => setAvatarOpen(false)}
+          current={userData.avatar_url}
+          name={userData.name}
+          onSaved={url => { setUserData(u => ({ ...u, avatar_url: url })); game.refresh?.() }}
+        />
+        {isPlayer && (
+          <RewardMoment userId={userData.id} history={pointsHistory} balance={points.available} onDone={() => game.refresh?.()} />
+        )}
 
-      <main className="max-w-[1100px] mx-auto px-4 sm:px-6 pt-8 pb-20">
+        <div className={`grid gap-5 mb-10 ${isPlayer ? 'lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]' : ''}`}>
+          <NowReading active={active} />
+          {isPlayer && <PrizeGoal />}
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
-          className="bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-[24px] p-6 sm:p-8 mb-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)]"
-        >
-          <div className="flex flex-col sm:flex-row items-start gap-5">
-            <button
-              type="button"
-              onClick={() => setAvatarOpen(true)}
-              aria-label="Сменить аватарку"
-              className="group relative w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[var(--color-brand)] flex items-center justify-center font-semibold text-3xl sm:text-4xl text-white shrink-0 overflow-visible apple-press"
-            >
-              <span className="absolute inset-0 rounded-full overflow-hidden flex items-center justify-center">
-                {userData.avatar_url
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={userData.avatar_url} alt="" className="w-full h-full object-cover" />
-                  : userData.name?.charAt(0).toUpperCase()}
-                <span className="absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                  <Camera size={22} />
-                </span>
-              </span>
-              <span className="absolute -bottom-0.5 -right-0.5 w-8 h-8 rounded-full bg-[var(--color-bg-card)] border border-[var(--color-border)] text-[var(--color-text-primary)] flex items-center justify-center shadow-sm">
-                <Camera size={15} />
-              </span>
-            </button>
-            <AvatarPicker
-              open={avatarOpen}
-              onClose={() => setAvatarOpen(false)}
-              current={userData.avatar_url}
-              name={userData.name}
-              onSaved={url => { setUserData(u => ({ ...u, avatar_url: url })); game.refresh?.() }}
-            />
+        <div className="mb-10">
+          <YearShelf read={yearRead} goal={readingGoal} onEditGoal={() => { setGoalInput(readingGoal); setShowGoalModal(true) }} />
+        </div>
 
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1 flex-wrap">
-                <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--color-text-primary)]">
-                  {userData.name}
-                </h1>
-                {userData.role === 'librarian' && (
-                  <span className="px-2 py-0.5 rounded-full bg-[var(--color-brand)]/10 text-[var(--color-brand)] text-[11px] font-medium">
-                    БИБЛИОТЕКАРЬ
-                  </span>
-                )}
-              </div>
-              <p className="text-[14px] text-[var(--color-text-secondary)] mb-4">
-                {userData.email}
-                {userData.class_name && <span className="text-[var(--color-text-tertiary)]"> · {userData.class_name}</span>}
-              </p>
-
-              <div className="flex flex-wrap gap-2">
-                <Badge icon={Trophy} label={`${shelf.length} прочитано`} color="#1a56db" />
-                <Badge icon={Library} label={`${genresCount} жанров`} color="#34c759" />
-                <Badge icon={BookOpen} label={`${active.length} сейчас`} color="#ff9500" />
-                <Badge icon={Heart} label={`${favorites.length} в избранном`} color="#ff2d55" />
-              </div>
-            </div>
+        {(toReview.some(b => b.review_status !== 'approved') || recs.length > 0) && (
+          <div className="grid lg:grid-cols-2 gap-5 mb-10 items-start">
+            <WaitingReviews items={toReview} onWrite={openReviewModal} />
+            <Recommendations recs={recs} />
           </div>
-        </motion.div>
+        )}
 
         {/* === БАЛЛЫ И КАРТОЧКИ === */}
-        {(userData.role === 'student' || userData.role === 'teacher') && <PrizeGoal />}
         {(userData.role === 'student' || userData.role === 'teacher') && (
           <PointsPanel points={points} history={pointsHistory} />
         )}
         {(userData.role === 'student' || userData.role === 'teacher') && <VideoGallery />}
         {(userData.role === 'student' || userData.role === 'teacher') && <Achievements />}
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1, duration: 0.4 }}
-          className="bg-[var(--color-bg-card)] border border-[var(--color-border)] rounded-[24px] p-6 sm:p-7 mb-6 shadow-[0_2px_20px_rgba(0,0,0,0.03)]"
-        >
-          <div className="flex items-start justify-between mb-5">
-            <div>
-              <h3 className="text-[17px] font-semibold flex items-center gap-2 text-[var(--color-text-primary)]">
-                <Target size={16} className="text-[var(--color-brand)]" /> Цель на {new Date().getFullYear()}
-              </h3>
-              <p className="text-[13px] text-[var(--color-text-tertiary)] mt-0.5">Сколько книг хочешь прочитать</p>
-            </div>
-            <button
-              onClick={() => { setGoalInput(readingGoal); setShowGoalModal(true) }}
-              className="text-[13px] px-3 py-1.5 rounded-lg bg-[var(--color-bg-soft)] hover:bg-[var(--color-border)] transition-colors font-medium text-[var(--color-text-primary)]"
-            >
-              Изменить
-            </button>
-          </div>
-
-          <div className="flex items-end justify-between mb-3">
-            <div className="text-4xl font-semibold text-[var(--color-text-primary)] tracking-tight">
-              {finishedCount}
-              <span className="text-[var(--color-text-tertiary)] text-2xl"> / {readingGoal}</span>
-            </div>
-            <div className="text-right">
-              <div className="text-2xl font-semibold text-[var(--color-brand)]">{progress}%</div>
-              <div className="text-[11px] text-[var(--color-text-tertiary)]">выполнено</div>
-            </div>
-          </div>
-
-          <div className="h-2 bg-[var(--color-bg-soft)] rounded-full overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${progress}%` }}
-              transition={{ duration: 1, ease: [0.23, 1, 0.32, 1] }}
-              className="h-full bg-[var(--color-brand)] rounded-full"
-            />
-          </div>
-
-          {progress >= 100 && (
-            <div className="mt-4 p-3 rounded-xl bg-[var(--color-success)]/10 border border-[var(--color-success)]/30 text-[var(--color-success)] text-[13px] font-medium flex items-center gap-2">
-              <Sparkles size={14} /> Цель достигнута!
-            </div>
-          )}
-        </motion.div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
           <motion.div
@@ -1179,24 +1103,6 @@ const BookGrid = ({ books, emptyText, extra, onRemove }) => {
   )
 }
 
-const Navbar = ({ onBack }) => {
-  const router = useRouter()
-  return (
-    <nav className="sticky top-0 z-40 bg-[var(--color-bg-card)]/85 backdrop-blur-xl border-b border-[var(--color-border)]">
-      <div className="max-w-[1100px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between">
-        <button
-          onClick={onBack || (() => router.push('/library'))}
-          className="text-[14px] font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-brand)] transition-colors flex items-center gap-1.5"
-        >
-          ← Каталог
-        </button>
-        <span className="text-[14px] font-semibold text-[var(--color-text-primary)]">Профиль</span>
-        <div className="w-16" />
-      </div>
-    </nav>
-  )
-}
-
 function buildMonthlyData(finished) {
   const months = ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек']
   const currentYear = new Date().getFullYear()
@@ -1243,7 +1149,7 @@ const PointsPanel = ({ points, history: rawHistory }) => {
           <div>
             <div className="text-[11px] uppercase tracking-[0.15em] opacity-75 font-semibold mb-1.5">Мои монеты</div>
             <div className="flex items-baseline gap-2">
-              <span className="text-5xl font-extrabold tracking-tight text-[#ffc93c]">{points.available || 0}</span>
+              <span className="font-book text-5xl font-semibold tracking-tight text-white">{points.available || 0}</span>
               <span className="text-lg opacity-75 font-medium">можно потратить</span>
             </div>
             {level && (
@@ -1253,7 +1159,7 @@ const PointsPanel = ({ points, history: rawHistory }) => {
                   {level.next && <span className="opacity-70">ещё {level.toNext} до «{level.next.title}»</span>}
                 </div>
                 <div className="mt-1.5 h-2 rounded-full bg-white/15 overflow-hidden">
-                  <div className="h-full rounded-full bg-[#ffc93c]" style={{ width: `${level.progress}%` }} />
+                  <div className="h-full rounded-full bg-[#8fb3ff]" style={{ width: `${level.progress}%` }} />
                 </div>
               </div>
             )}
@@ -1265,7 +1171,7 @@ const PointsPanel = ({ points, history: rawHistory }) => {
           </div>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <Link href="/shop" className="px-4 py-2 rounded-xl bg-[#ffc93c] text-[#1f2a5c] text-[13px] font-bold hover:brightness-105">
+          <Link href="/shop" className="px-4 py-2 rounded-xl bg-white text-[#1f2a5c] text-[13px] font-bold hover:bg-[#E3ECFB]">
             В магазин призов
           </Link>
           <Link href="/leaderboard" className="px-4 py-2 rounded-xl bg-white/12 text-white text-[13px] font-semibold hover:bg-white/20">

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import pool from '../../../lib/db'
 import { requireAuth } from '../../../lib/auth'
 import { getGameStart } from '../../../lib/game'
+import { tierForBook, BONUSES } from '../../../lib/points'
 
 export async function GET(req) {
   const guard = await requireAuth(req)
@@ -37,6 +38,7 @@ export async function GET(req) {
   // Книги, которые ученик прочитал (ждёт отзыва или уже одобрено)
   const submittedBooks = await pool.query(`
     SELECT borrows.id as borrow_id, books.title, books.cover_url, books.author, books.id as book_id,
+           books.pages, books.page_coef,
            borrows.returned_at, borrows.rating, reviews.status as review_status,
            EXISTS (SELECT 1 FROM shelf_requests sr WHERE sr.borrow_id = borrows.id AND sr.status = 'pending') AS shelf_pending,
            reviews.review_note, reviews.content as review_content
@@ -99,10 +101,42 @@ export async function GET(req) {
     ORDER BY borrows.returned_at DESC
   `, [userId])
 
+  // «Тебе может понравиться»: книги любимых жанров ученика, которые он ещё не брал, — самые читаемые в школе.
+  // Простое правило, пока нет модели рекомендаций.
+  const recs = await pool.query(`
+    WITH mine AS (
+      SELECT DISTINCT b.book_id FROM borrows b WHERE b.user_id = $1 AND b.status <> 'cancelled'
+    ), genres AS (
+      SELECT split_part(bk.genre, '/', 1) AS g, COUNT(*) AS n
+        FROM borrows b JOIN books bk ON bk.id = b.book_id
+       WHERE b.user_id = $1 AND b.status <> 'cancelled' AND bk.genre IS NOT NULL AND bk.genre <> ''
+       GROUP BY 1 ORDER BY n DESC LIMIT 3
+    ), pop AS (
+      SELECT book_id, COUNT(DISTINCT user_id) AS readers FROM borrows WHERE status <> 'cancelled' GROUP BY book_id
+    )
+    SELECT bk.id AS book_id, bk.title, bk.author, bk.cover_url, bk.available_copies,
+           split_part(bk.genre, '/', 1) AS genre, COALESCE(p.readers, 0)::int AS readers,
+           (split_part(bk.genre, '/', 1) IN (SELECT g FROM genres)) AS by_genre
+      FROM books bk
+      LEFT JOIN pop p ON p.book_id = bk.id
+     WHERE bk.archived_at IS NULL AND bk.owner_id IS NULL
+       AND bk.id NOT IN (SELECT book_id FROM mine)
+       AND bk.cover_url LIKE 'https://%'
+     ORDER BY (split_part(bk.genre, '/', 1) IN (SELECT g FROM genres)) DESC,
+              (bk.available_copies > 0) DESC, COALESCE(p.readers, 0) DESC, bk.id DESC
+     LIMIT 3
+  `, [userId]).catch(e => { console.error('[profile recs]', e.message); return { rows: [] } })
+
+  const withCoins = submittedBooks.rows.map(({ pages, page_coef, ...b }) => {
+    const tier = tierForBook(pages, page_coef)
+    return { ...b, coins_max: tier ? tier.points + BONUSES.review.points : null }
+  })
+
   return NextResponse.json({
     user: userRes.rows[0],
+    recommendations: recs.rows,
     active: activeBooks.rows,
-    submitted: submittedBooks.rows, // сданные книги, которые ждут отзыва или его проверки
+    submitted: withCoins, // сданные книги, которые ждут отзыва или его проверки
     finished: finishedBooks.rows,
     shelf: shelfBooks.rows,
     stats: stats.rows[0],

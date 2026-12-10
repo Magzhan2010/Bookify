@@ -13,6 +13,7 @@ import { parseJwt } from '../../lib/jwt'
 import { useTeamMe } from '../../lib/useTeamMe'
 import { useMyAvatar } from '../../lib/useMyAvatar'
 import NotificationBell from '../NotificationBell'
+import CoinCard from './CoinCard'
 import MeetingBanner from '../MeetingBanner'
 import { useT, LangSwitch } from '../../lib/i18n'
 
@@ -27,7 +28,7 @@ const NAV_GROUPS = [
     ]
   },
   {
-    title: 'Игра',
+    title: 'Награды',
     items: [
       { href: '/shop', label: 'Магазин призов', short: 'Магазин', icon: ShoppingBag, badge: 'shop' },
       { href: '/leaderboard', label: 'Лидеры', short: 'Лидеры', icon: Trophy },
@@ -123,13 +124,13 @@ function Sidebar({ user, isStudent }) {
   }
 
   return (
-    <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[256px] z-40 flex-col bg-[var(--color-bg-card)] border-r border-[var(--color-border)]">
-      <div className="flex items-center gap-1 pl-5 pr-3 h-16 border-b border-[var(--color-border)] shrink-0">
-        <Link href="/library" className="flex items-center gap-2.5 flex-1 min-w-0">
-          <Image src="/lb_logo.png" width={40} height={40} alt="Bookify" className="w-10 h-10 object-contain" />
+    <aside className="hidden lg:flex fixed inset-y-0 left-0 w-[256px] z-40 flex-col bg-[var(--color-bg)] border-r border-[var(--color-border)]/60">
+      <div className="flex items-center gap-1 pl-4 pr-3 h-[72px] shrink-0">
+        <Link href="/profile" className="flex items-center gap-2.5 flex-1 min-w-0" aria-label="Bookify — мой кабинет">
+          <Image src="/lb_logo.png" width={44} height={44} alt="" className="w-11 h-11 object-contain" priority />
           <div>
-            <div className="font-semibold text-[15px] leading-tight text-[var(--color-text-primary)]">Bookify</div>
-            <div className="text-[10px] uppercase tracking-wider font-semibold text-[var(--color-brand)]">Read · Think · Lead</div>
+            <div className="font-book text-[22px] leading-none font-semibold text-[var(--color-text-primary)]">Bookify</div>
+            <div className="mt-1 text-[11px] text-[var(--color-text-tertiary)]">Read. Think. Lead.</div>
           </div>
         </Link>
         <NotificationBell />
@@ -140,7 +141,7 @@ function Sidebar({ user, isStudent }) {
       <nav className="flex-1 overflow-y-auto px-3 py-3">
         {(user?.role === 'teacher' ? TEACHER_GROUPS : NAV_GROUPS).map(group => (
           <div key={group.title} className="mb-3 space-y-0.5">
-            <div className="px-3 pt-1 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--color-text-tertiary)]">{t(group.title)}</div>
+            <div className="px-3 pt-1 pb-1.5 text-[13px] text-[var(--color-text-tertiary)]">{t(group.title)}</div>
             {group.items.map(item => {
               const Icon = item.icon
               const active = isActive(item.href)
@@ -150,10 +151,11 @@ function Sidebar({ user, isStudent }) {
                   key={item.href}
                   href={item.href}
                   prefetch
-                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[14px] font-medium transition-colors ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-[15px] transition-colors ${
                     active
-                      ? 'bg-[var(--color-brand)] text-white'
-                      : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-bg-soft)] hover:text-[var(--color-text-primary)]'
+                      ? 'bg-[var(--color-bg-card)] text-[var(--color-text-primary)] font-semibold shadow-[0_1px_2px_rgba(31,42,92,0.08)]'
+                      : 'text-[var(--color-text-primary)] hover:bg-[var(--color-text-primary)]/[0.05]'
                   }`}
                 >
                   <Icon size={17} />
@@ -162,7 +164,7 @@ function Sidebar({ user, isStudent }) {
                     <span
                       title="Призов, на которые уже хватает баллов"
                       className={`min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-bold flex items-center justify-center ${
-                        active ? 'bg-white text-[var(--color-brand)]' : 'bg-[#ffc93c] text-[#1f2a5c]'
+                        'bg-[var(--color-brand)] text-white'
                       }`}
                     >
                       {badge}
@@ -236,34 +238,29 @@ function Sidebar({ user, isStudent }) {
   )
 }
 
-/** Баланс, уровень и прогресс — главный «игровой» блок меню. */
+/** Баланс, уровень и прогресс — в цвет синих карточек-монет. */
 function PointsWidget({ summary }) {
   const { t } = useT()
   if (!summary) {
-    return <div className="mx-3 mt-3 h-[118px] rounded-2xl bg-[var(--color-bg-soft)] animate-pulse" />
+    return <div className="mx-3 mt-1 h-[118px] rounded-2xl bg-[var(--color-bg-soft)] animate-pulse" />
   }
   const { balance, level, ranks } = summary
   return (
-    <Link
-      href="/profile#points"
-      className="mx-3 mt-3 block rounded-2xl p-4 text-white bg-gradient-to-br from-[#1f2a5c] via-[#22348a] to-[#2f5bea] hover:brightness-110 transition"
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-[11px] uppercase tracking-wider text-white/70 font-semibold">{t('Мои баллы')}</span>
-        {ranks?.school_rank && (
-          <span className="text-[11px] font-semibold text-[#ffc93c]">{t('#{n} в школе', { n: ranks.school_rank })}</span>
-        )}
+    <Link href="/shop" className="coin-tint mx-3 mt-1 block rounded-2xl p-4 hover:brightness-[1.02] transition">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[13px] font-medium opacity-80">{t('Мои монеты')}</span>
+        {ranks?.school_rank && <span className="text-[12px] font-semibold">{t('#{n} в школе', { n: ranks.school_rank })}</span>}
       </div>
-      <div className="flex items-baseline gap-1.5 mt-1">
-        <span className="text-[34px] font-extrabold leading-none text-[#ffc93c]">{balance.available}</span>
-        <span className="text-[12px] text-white/70">{t('монет')}</span>
+      <div className="flex items-center gap-3 mt-2">
+        <CoinCard value={10} size="xs" className="shrink-0 rounded-[5px]" />
+        <span className="font-book text-[32px] font-semibold leading-none">{balance.available}</span>
       </div>
-      <div className="mt-3 flex items-center justify-between text-[11px]">
-        <span className="font-semibold">{level.emoji} {t(level.title)}</span>
-        {level.next && <span className="text-white/60">{t('ещё {n} до «{x}»', { n: level.toNext, x: t(level.next.title) })}</span>}
+      <div className="mt-3 flex items-center justify-between gap-2 text-[12px]">
+        <span className="font-semibold truncate">{level.emoji} {t(level.title)}</span>
+        {level.next && <span className="opacity-75 shrink-0">{t('ещё {n} до «{x}»', { n: level.toNext, x: t(level.next.title) })}</span>}
       </div>
-      <div className="mt-1.5 h-1.5 rounded-full bg-white/15 overflow-hidden">
-        <div className="h-full rounded-full bg-[#ffc93c]" style={{ width: `${level.progress}%` }} />
+      <div className="mt-1.5 h-1.5 rounded-full bg-[#13306e]/10 overflow-hidden">
+        <div className="h-full rounded-full bg-[#2f6fe4]" style={{ width: `${level.progress}%` }} />
       </div>
     </Link>
   )
@@ -281,7 +278,7 @@ function BottomNav({ isStudent, isTeacher }) {
     ? [...NAV.slice(0, 6), { href: '/team', label: 'Команда', short: 'Команда', icon: Users2 }]
     : NAV
   return (
-    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--color-bg-card)]/95 backdrop-blur border-t border-[var(--color-border)] pb-[env(safe-area-inset-bottom)]">
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[var(--color-bg-card)]/95 backdrop-blur border-t border-[var(--color-border)] pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_24px_rgba(31,42,92,0.06)]">
       <div className="grid" style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
         {items.map(item => {
           const Icon = item.icon
@@ -298,7 +295,7 @@ function BottomNav({ isStudent, isTeacher }) {
               <span className="relative">
                 <Icon size={20} />
                 {showCoins && (
-                  <span className="absolute -top-2 -right-4 px-1 rounded-full bg-[#ffc93c] text-[#1f2a5c] text-[9px] font-bold leading-[14px]">
+                  <span className="absolute -top-2 -right-4 px-1 rounded-full bg-[var(--color-brand)] text-white text-[9px] font-bold leading-[14px]">
                     {summary.balance.available}
                   </span>
                 )}

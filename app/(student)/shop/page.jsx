@@ -137,7 +137,7 @@ export default function ShopPage() {
           </div>
           <div className="shrink-0 rounded-2xl bg-white/10 px-5 py-4 text-center">
             <div className="text-[12px] text-white/70 font-semibold">У тебя</div>
-            <div className="text-[44px] font-extrabold leading-none text-[#ffc93c]">{available}</div>
+            <div className="font-book text-[44px] font-semibold leading-none text-white">{available}</div>
             <div className="text-[12px] text-white/70">монет</div>
           </div>
         </div>
@@ -185,7 +185,7 @@ export default function ShopPage() {
                       title={t(data?.goal_prize_id === p.id ? 'Это твоя цель — нажми, чтобы снять' : 'Сделать целью-копилкой')}
                       aria-label={t('Сделать целью-копилкой')}
                       className={`apple-press absolute top-3 right-3 h-8 rounded-full inline-flex items-center gap-1 px-2.5 text-[11px] font-semibold shadow-sm backdrop-blur transition-colors ${
-                        data?.goal_prize_id === p.id ? 'bg-[#1f2a5c] text-[#ffc93c]' : 'bg-white/90 text-[#1d1d1f] hover:bg-white'
+                        data?.goal_prize_id === p.id ? 'bg-[#1f2a5c] text-white' : 'bg-white/90 text-[#1d1d1f] hover:bg-white'
                       }`}
                     >
                       <Target size={14} />

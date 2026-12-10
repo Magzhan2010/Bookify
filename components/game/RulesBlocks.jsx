@@ -99,7 +99,7 @@ export function BonusCards() {
       className="rounded-[28px] p-6 sm:p-8 h-full text-white bg-[#1d1d1f] relative overflow-hidden">
       <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-[#2f5bea]/30 blur-3xl pointer-events-none" />
       <div className="relative">
-        <div className="text-[13px] font-semibold text-[#ffc93c]">Бонусы</div>
+        <div className="text-[13px] font-semibold text-[#8fb3ff]">Бонусы</div>
         <h3 className="mt-2 text-[26px] sm:text-[30px] font-semibold tracking-tight leading-tight text-white">
           Понял. Рассказал.<br />Заработал больше.
         </h3>
@@ -121,7 +121,7 @@ export function BonusCards() {
                     ? <>Выступил на <span className="font-bold text-[#ff4d3d]">TEDx</span></>
                     : b.title}
                 </span>
-                <span className="text-[22px] font-semibold tabular-nums text-[#ffc93c] group-hover:scale-110 transition-transform">
+                <span className="text-[22px] font-semibold tabular-nums text-[#8fb3ff] group-hover:scale-110 transition-transform">
                   +{b.points}
                 </span>
               </motion.div>

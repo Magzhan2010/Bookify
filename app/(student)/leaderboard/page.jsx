@@ -174,7 +174,7 @@ export default function LeaderboardPage() {
                       <span>{lvl.emoji} {t(lvl.title)}</span>
                     </div>
                   </div>
-                  <div className="px-3 py-1 rounded-full bg-[#ffc93c]/25 text-[#8a5a00] dark:text-[#ffc93c] text-[14px] font-extrabold">
+                  <div className="coin-tint px-3 py-1 rounded-full text-[14px] font-extrabold">
                     {l.earned}
                   </div>
                 </div>

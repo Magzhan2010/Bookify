@@ -1,20 +1,6 @@
-import { Literata, Onest } from 'next/font/google'
+import { literata, onest } from '../lib/fonts'
 import Landing from '../components/landing/Landing'
 import { landingBooks, landingFeed } from '../lib/landing'
-
-const literata = Literata({
-  subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '600'],
-  style: ['normal', 'italic'],
-  variable: '--font-literata',
-  display: 'swap'
-})
-const onest = Onest({
-  subsets: ['latin', 'cyrillic'],
-  weight: ['400', '500', '600'],
-  variable: '--font-onest',
-  display: 'swap'
-})
 
 // Обложки и лента пересобираются раз в 5 минут; лента дальше обновляется в браузере
 export const revalidate = 300
