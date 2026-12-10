@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { Camera, Plus, X } from 'lucide-react'
 import CoinCard from '../game/CoinCard'
@@ -301,7 +302,8 @@ export function RewardMoment({ userId, history, balance, onDone }) {
   }
   const stack = reward.total >= 25 ? [5, 10, 25] : reward.total >= 10 ? [5, 10] : [5]
 
-  return (
+  // В body: у предков страницы бывает transform, и тогда fixed считается от них, а не от окна
+  return createPortal(
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#1f2a5c]/30 backdrop-blur-[2px]" onKeyDown={e => e.key === 'Escape' && close()}>
       <div role="dialog" aria-modal="true" aria-labelledby="reward-title" className="relative w-full max-w-[460px] rounded-[28px] bg-[var(--color-bg-card)] p-6 sm:p-7 shadow-[0_24px_60px_rgba(31,42,92,0.25)]">
         <button type="button" onClick={close} aria-label="Закрыть" className="absolute right-4 top-4 w-9 h-9 rounded-full flex items-center justify-center text-[var(--color-text-tertiary)] hover:bg-[var(--color-bg-soft)]"><X size={18} /></button>
@@ -338,6 +340,7 @@ export function RewardMoment({ userId, history, balance, onDone }) {
           {claimed ? 'Отлично, закрыть' : `Забрать ${reward.total} ${coinsWord(reward.total)}`}
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
