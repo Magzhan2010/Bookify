@@ -17,7 +17,8 @@ export async function GET(req, { params }) {
 
   try {
     const userRes = await pool.query(
-      `SELECT id, name, email, role, class_name, phone, avatar_url, created_at
+      `SELECT id, name, email, role, class_name, phone, avatar_url, created_at,
+              EXISTS (SELECT 1 FROM team_members tm WHERE tm.user_id = users.id) AS in_team
        FROM users WHERE id = $1`,
       [id]
     )
@@ -83,13 +84,16 @@ export async function GET(req, { params }) {
  * - Редактировать можно ТОЛЬКО учеников. Другого библиотекаря — нельзя
  *   (иначе любой библиотекарь перезаписывал бы пароль коллеги и входил под ним).
  * - Себя библиотекарь править может (имя/телефон/пароль).
+ * - Команда может только сменить пароль ученику: не учителю, не участнику команды и не себе.
+ *   Каждая смена пароля пишется в password_change_log.
  */
 export async function PATCH(req, { params }) {
-  const guard = await requireAuth(req, ['librarian'])
+  const guard = await requireAuth(req, ['librarian', 'team'])
   if (!guard.ok) return guard.response
 
   const { id } = await params
   const selfId = guard.payload.id
+  if (guard.payload.role !== 'librarian') return teamPassword(req, id, selfId)
 
   try {
     const target = await pool.query(
@@ -121,7 +125,7 @@ export async function PATCH(req, { params }) {
     }
     if (className !== undefined) {
       const cls = normalizeClass(className)
-      if (cls === null) return NextResponse.json({ error: 'Класс — номер от 5 до 11, можно с буквой: «9» или «9А»' }, { status: 400 })
+      if (cls === null) return NextResponse.json({ error: 'Класс — номер от 7 до 11, можно с буквой: «9» или «9А»' }, { status: 400 })
       fields.push(`class_name = $${i++}`)
       values.push(cls || null)
     }
@@ -165,11 +169,55 @@ export async function PATCH(req, { params }) {
         { status: 403 }
       )
     }
+    if (password) {
+      await pool.query('INSERT INTO password_change_log (changer_id, user_id) VALUES ($1, $2)', [selfId, id])
+    }
 
     return NextResponse.json({ success: true, student: res.rows[0] })
   } catch (err) {
     console.error('Update student error:', err)
     return NextResponse.json({ error: err.message }, { status: 500 })
+  }
+}
+
+/** Команда: только новый пароль ученику. Учитель, участник команды и сам себе — нельзя. */
+async function teamPassword(req, id, selfId) {
+  const body = await req.json().catch(() => ({}))
+  if (['name', 'className', 'phone'].some(k => body[k] !== undefined)) {
+    return NextResponse.json({ error: 'Команда может менять только пароль ученика' }, { status: 403 })
+  }
+  const password = String(body.password || '')
+  if (password.length < 6) {
+    return NextResponse.json({ error: 'Пароль должен быть не короче 6 символов' }, { status: 400 })
+  }
+  if (password.length > 64) {
+    return NextResponse.json({ error: 'Пароль слишком длинный' }, { status: 400 })
+  }
+  if (Number(id) === Number(selfId)) {
+    return NextResponse.json({ error: 'Свой пароль меняй в своём профиле' }, { status: 403 })
+  }
+  try {
+    const t = await pool.query(
+      `SELECT role, EXISTS (SELECT 1 FROM team_members tm WHERE tm.user_id = u.id) AS in_team
+         FROM users u WHERE u.id = $1`, [id])
+    const u = t.rows[0]
+    if (!u) return NextResponse.json({ error: 'Не найден' }, { status: 404 })
+    if (u.in_team) return NextResponse.json({ error: 'Пароль участника команды не меняем' }, { status: 403 })
+    if (u.role !== 'student') return NextResponse.json({ error: 'Команда меняет пароль только ученикам' }, { status: 403 })
+
+    // Те же условия ещё раз в самом UPDATE — защита от гонки
+    const res = await pool.query(
+      `UPDATE users SET password = $1, password_view = $2, token_version = COALESCE(token_version, 0) + 1, updated_at = NOW()
+        WHERE id = $3 AND role = 'student' AND id <> $4
+          AND NOT EXISTS (SELECT 1 FROM team_members tm WHERE tm.user_id = users.id)
+        RETURNING id, name, email, role, class_name, phone`,
+      [await bcrypt.hash(password, 10), sealPassword(password), id, selfId])
+    if (!res.rows[0]) return NextResponse.json({ error: 'Недостаточно прав' }, { status: 403 })
+    await pool.query('INSERT INTO password_change_log (changer_id, user_id) VALUES ($1, $2)', [selfId, id])
+    return NextResponse.json({ success: true, student: res.rows[0] })
+  } catch (err) {
+    console.error('[team password]', err.message)
+    return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 })
   }
 }
 

@@ -27,8 +27,11 @@ export default function StudentDetailPage() {
   const { id } = useParams()
   const credsMe = useTeamMe()
   const [canSeeCreds, setCanSeeCreds] = useState(false)
+  const [myId, setMyId] = useState(null)
   useEffect(() => {
-    setCanSeeCreds(parseJwt(localStorage.getItem('token') || '')?.role === 'librarian' || !!credsMe?.is_lead)
+    const me = parseJwt(localStorage.getItem('token') || '')
+    setMyId(me?.id ?? null)
+    setCanSeeCreds(me?.role === 'librarian' || !!credsMe?.is_lead)
   }, [credsMe])
 
   const [student, setStudent] = useState(null)
@@ -81,12 +84,14 @@ export default function StudentDetailPage() {
     const token = localStorage.getItem('token')
     setSaving(true)
     try {
-      const body = {
+      // Команда меняет только пароль — остальные поля не отправляем
+      const body = team ? {} : {
         name: form.name,
         className: form.className,
         phone: form.phone
       }
       if (newPassword) body.password = newPassword
+      if (team && !newPassword) { toast.error('Введи новый пароль'); setSaving(false); return }
 
       const res = await fetch(`/api/librarian/students/${id}`, {
         method: 'PATCH',
@@ -98,7 +103,7 @@ export default function StudentDetailPage() {
       })
       const data = await res.json()
       if (res.ok) {
-        toast.success('Сохранено')
+        toast.success(team ? 'Пароль изменён. Ученика выкинет со всех устройств — пусть войдёт с новым' : 'Сохранено')
         setStudent(data.student)
         setNewPassword('')
       } else {
@@ -112,6 +117,8 @@ export default function StudentDetailPage() {
   }
 
   const handleDelete = () => setDeleteOpen(true)
+  // Команда может сменить пароль только ученику — не учителю, не участнику команды и не себе
+  const teamCanReset = !!student && student.role === 'student' && !student.in_team && Number(student.id) !== Number(myId)
 
   if (loading) {
     return (
@@ -189,6 +196,7 @@ export default function StudentDetailPage() {
               <Field label="Имя">
                 <input
                   value={form.name}
+                  disabled={team}
                   onChange={e => setForm({...form, name: e.target.value})}
                   className="w-full bg-[var(--color-bg-soft)] border border-transparent px-3.5 py-2.5 rounded-xl text-[14px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand)]/40 transition-colors"
                 />
@@ -198,6 +206,7 @@ export default function StudentDetailPage() {
                 <Field label="Класс">
                   <input
                     value={form.className}
+                  disabled={team}
                     onChange={e => setForm({...form, className: e.target.value})}
                     placeholder="9-А"
                     className="w-full bg-[var(--color-bg-soft)] border border-transparent px-3.5 py-2.5 rounded-xl text-[14px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand)]/40 transition-colors"
@@ -206,6 +215,7 @@ export default function StudentDetailPage() {
                 <Field label="Телефон">
                   <input
                     value={form.phone}
+                  disabled={team}
                     onChange={e => setForm({...form, phone: e.target.value})}
                     placeholder="+7 (...)"
                     className="w-full bg-[var(--color-bg-soft)] border border-transparent px-3.5 py-2.5 rounded-xl text-[14px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand)]/40 transition-colors"
@@ -213,13 +223,15 @@ export default function StudentDetailPage() {
                 </Field>
               </div>
 
-              <Field label="Новый пароль (оставь пустым, чтобы не менять)">
+              {(!team || teamCanReset) && (
+              <Field label={team ? 'Новый пароль' : 'Новый пароль (оставь пустым, чтобы не менять)'}>
                 <div className="flex gap-2">
                   <input
                     type={showPassword ? 'text' : 'password'}
                     value={newPassword}
                     onChange={e => setNewPassword(e.target.value)}
-                    placeholder="не менять"
+                    placeholder={team ? 'не короче 6 символов' : 'не менять'}
+                    autoComplete="new-password"
                     className="flex-1 bg-[var(--color-bg-soft)] border border-transparent px-3.5 py-2.5 rounded-xl text-[14px] text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand)]/40 transition-colors"
                   />
                   <button
@@ -230,12 +242,28 @@ export default function StudentDetailPage() {
                   </button>
                 </div>
               </Field>
+              )}
             </div>
 
             {team ? (
-              <p className="mt-5 text-[12px] text-[var(--color-text-tertiary)]">
-                Менять данные и пароль ученика может только библиотекарь.
-              </p>
+              teamCanReset ? (
+                <div className="mt-5 flex flex-col gap-2">
+                  <button
+                    onClick={handleSave}
+                    disabled={saving || newPassword.length < 6}
+                    className="py-2.5 rounded-xl bg-[var(--color-brand)] hover:bg-[var(--color-brand-hover)] text-[var(--color-text-on-brand)] text-[14px] font-medium flex items-center justify-center gap-2 disabled:opacity-50 transition-colors"
+                  >
+                    {saving ? <Loader2 size={14} className="animate-spin" /> : <KeyRound size={14} />} Сменить пароль
+                  </button>
+                  <p className="text-[12px] text-[var(--color-text-tertiary)]">
+                    Не короче 6 символов. Имя, класс и телефон меняет библиотекарь. Смена пароля записывается в журнал.
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-5 text-[12px] text-[var(--color-text-tertiary)]">
+                  {student.in_team ? 'Пароль участника команды не меняем.' : Number(student.id) === Number(myId) ? 'Свой пароль меняй в своём профиле.' : 'Пароль учителя меняет только библиотекарь.'}
+                </p>
+              )
             ) : (
             <div className="flex gap-2 mt-5">
               <button
