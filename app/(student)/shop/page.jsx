@@ -132,7 +132,7 @@ export default function ShopPage() {
             <div className="flex items-center gap-2 text-white/70 text-[13px] font-semibold uppercase tracking-wider mb-2">
               <ShoppingBag size={16} /> {t('Магазин призов')}
             </div>
-            <h1 className="text-[30px] sm:text-[40px] font-extrabold leading-tight">Обменяй монеты на призы</h1>
+            <h1 className="text-[30px] sm:text-[40px] leading-tight text-white">Обменяй монеты на призы</h1>
             <p className="text-white/70 mt-1 text-[15px]">Выбери приз — библиотекарь выдаст его тебе в библиотеке.</p>
           </div>
           <div className="shrink-0 rounded-2xl bg-white/10 px-5 py-4 text-center">
