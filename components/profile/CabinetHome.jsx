@@ -133,55 +133,68 @@ export function NowReading({ active }) {
   )
 }
 
-// Цвета корешков: тёмные с белым текстом и светлые с тёмным — всё в тон бумаги
+// Книга без обложки — цветной переплёт с названием, в тон бумаги
 const SPINES = [
-  ['#1f2a5c', '#F2EFE7'], ['#3d5a8a', '#ffffff'], ['#E9DFC8', '#1f2a5c'], ['#7a3b2e', '#F6E7D8'],
-  ['#C9A227', '#2b2410'], ['#2f5f5b', '#EAF2EF'], ['#DCE4F3', '#1f2a5c'], ['#5b4b8a', '#F1EEF8'], ['#F1D9A6', '#2b2410']
+  ['#1f2a5c', '#F2EFE7'], ['#3d5a8a', '#ffffff'], ['#7a3b2e', '#F6E7D8'], ['#2f5f5b', '#EAF2EF'], ['#5b4b8a', '#F1EEF8']
 ]
 const hash = s => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
 
+/** Полка года: обложки прочитанных книг стоят на полке, дальше — свободные места до цели. */
 export function YearShelf({ read, goal, onEditGoal }) {
   const year = new Date().getFullYear()
   const n = read.length
   const left = Math.max(0, goal - n)
-  const shown = read.slice(0, 30).reverse()
-  const empty = Math.min(left, Math.max(0, 30 - shown.length))
+  const books = [...read].reverse() // слева — прочитанные раньше
+  const slots = Math.min(left, 3)
+  const rest = left - slots
+  const cover = 'h-[132px] sm:h-[164px] aspect-[2/3] rounded-[2px_6px_6px_2px]'
   return (
     <section aria-label={`Полка ${year} года`} className="pt-2">
       <div className="flex flex-wrap items-end justify-between gap-4 mb-4">
         <div>
           <h2 className="text-[26px] sm:text-[28px] text-[var(--color-text-primary)]">Твоя полка {year} года</h2>
           <p className="mt-1 text-[15px] text-[var(--color-text-secondary)]">
-            {left > 0 ? <>Цель — {goal} {books(goal)}. Ещё {left} — и полка заполнена.</> : <>Цель {goal} {books(goal)} выполнена. Можно поставить новую.</>}
+            {left > 0 ? <>Цель — {goal} {plural(goal, 'книга', 'книги', 'книг')}. Ещё {left} — и полка заполнена.</> : <>Цель {goal} {plural(goal, 'книга', 'книги', 'книг')} выполнена. Можно поставить новую.</>}
             {' '}<button type="button" onClick={onEditGoal} className="text-[var(--color-brand)] font-medium hover:underline">Изменить цель</button>
           </p>
         </div>
         <div className="font-book leading-none text-[var(--color-text-primary)]"><span className="text-[52px]">{n}</span><span className="text-[24px] text-[var(--color-text-tertiary)]"> / {goal}</span></div>
       </div>
-      <div className="overflow-x-auto no-scrollbar">
-        <div className="min-w-[560px]">
-          <div className="flex items-end gap-1.5 sm:gap-2 h-[170px] sm:h-[220px] px-3 sm:px-5">
-            {shown.map(b => {
-              const h = hash(b.title)
-              const [bg, fg] = SPINES[h % SPINES.length]
+      <div className="relative">
+        <div className="overflow-x-auto no-scrollbar">
+          <ul className="flex items-end gap-3 sm:gap-4 px-3 sm:px-5 pt-3 w-max min-w-full">
+            {books.map(b => {
+              const [bg, fg] = SPINES[hash(b.title) % SPINES.length]
               return (
-                <Link key={b.borrow_id} href={`/books/${b.book_id}`} title={b.title}
-                  className="flex-1 max-w-[76px] rounded-[6px_6px_2px_2px] flex items-center justify-center hover:-translate-y-1.5 transition-transform duration-200 shadow-[inset_-6px_0_0_rgba(0,0,0,0.08),inset_2px_0_0_rgba(255,255,255,0.25)]"
-                  style={{ background: bg, color: fg, height: `${78 + (h % 22)}%` }}>
-                  <span className="font-book text-[13px] sm:text-[14px] leading-tight max-h-[88%] overflow-hidden text-ellipsis whitespace-nowrap [writing-mode:vertical-rl] rotate-180">{b.title}</span>
-                </Link>
+                <li key={b.borrow_id} className="shrink-0">
+                  <Link href={`/books/${b.book_id}`} title={b.title} className="block hover:-translate-y-1.5 transition-transform duration-200">
+                    {b.cover_url
+                      // eslint-disable-next-line @next/next/no-img-element
+                      ? <img src={b.cover_url} alt={`Обложка книги «${b.title}»`} loading="lazy" className={`${cover} object-cover shadow-[0_10px_22px_rgba(31,42,92,0.22)]`} />
+                      : <span className={`${cover} flex items-center justify-center p-2 text-center font-book text-[13px] leading-tight shadow-[0_10px_22px_rgba(31,42,92,0.22)]`} style={{ background: bg, color: fg }}>{b.title}</span>}
+                  </Link>
+                </li>
               )
             })}
-            {Array.from({ length: empty }).map((_, i) => (
-              <Link key={`e${i}`} href="/library" aria-label="Выбрать следующую книгу"
-                className="flex-1 max-w-[76px] rounded-[6px_6px_2px_2px] border-2 border-dashed border-[var(--color-border-strong)] flex items-end justify-center pb-3 text-[var(--color-text-tertiary)] hover:border-[var(--color-brand)] hover:text-[var(--color-brand)] transition-colors"
-                style={{ height: `${78 + ((i * 7) % 18)}%` }}>
-                <Plus size={18} />
-              </Link>
+            {Array.from({ length: slots }).map((_, i) => (
+              <li key={`e${i}`} className="shrink-0">
+                <Link href="/library" aria-label="Выбрать следующую книгу"
+                  className={`${cover} flex items-center justify-center border-2 border-dashed border-[var(--color-border-strong)] text-[var(--color-text-tertiary)] hover:border-[var(--color-brand)] hover:text-[var(--color-brand)] transition-colors`}>
+                  <Plus size={20} />
+                </Link>
+              </li>
             ))}
-          </div>
-          <div className="h-3.5 rounded-[4px] bg-[#1f2a5c] dark:bg-[#2a3770] shadow-[0_10px_20px_rgba(31,42,92,0.15)]" />
+            {rest > 0 && (
+              <li className="shrink-0">
+                <Link href="/library" className={`${cover} flex flex-col items-center justify-center gap-1 rounded-[2px_6px_6px_2px] bg-[var(--color-bg-soft)] text-[var(--color-text-secondary)] hover:text-[var(--color-brand)] transition-colors`}>
+                  <span className="font-book text-[28px] leading-none">+{rest}</span>
+                  <span className="text-[12px] text-center px-2">{plural(rest, 'место', 'места', 'мест')} на полке</span>
+                </Link>
+              </li>
+            )}
+          </ul>
         </div>
+        <div className="h-3.5 rounded-[4px] bg-[#1f2a5c] dark:bg-[#2a3770] shadow-[0_10px_20px_rgba(31,42,92,0.15)]" />
       </div>
     </section>
   )

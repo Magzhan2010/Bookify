@@ -3,6 +3,7 @@ import "./globals.css";
 import { Toaster } from 'sonner';
 import { ThemeProvider } from '../components/ThemeContext';
 import DevCredit from '../components/DevCredit';
+import Snow from '../components/Snow';
 
 const inter = Inter({
   variable: "--font-inter",
@@ -46,6 +47,7 @@ export default function RootLayout({ children }) {
         <ThemeProvider>
           {children}
           <DevCredit />
+          <Snow />
         </ThemeProvider>
         <Toaster
           position="top-center"

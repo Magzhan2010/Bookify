@@ -25,6 +25,7 @@ import { LangSwitch } from '../../../lib/i18n'
 import { REVIEW_CRITERIA, reviewLimits, lengthCriterion, countWords } from '../../../lib/reviewRules'
 import { TROPHY_NOTE } from '../../../lib/trophy'
 import OwnBooks from '../../../components/OwnBooks'
+import WishList from '../../../components/profile/WishList'
 import { CabinetHeader, NowReading, YearShelf, WaitingReviews, Recommendations, RewardMoment, readThisYear } from '../../../components/profile/CabinetHome'
 
 const TABS = [
@@ -301,6 +302,12 @@ export default function ProfilePage() {
           <div className="grid lg:grid-cols-2 gap-5 mb-10 items-start">
             <WaitingReviews items={toReview} onWrite={openReviewModal} />
             <Recommendations recs={recs} />
+          </div>
+        )}
+
+        {isPlayer && (
+          <div className="mb-10">
+            <WishList />
           </div>
         )}
 
