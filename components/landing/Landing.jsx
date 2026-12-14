@@ -297,8 +297,8 @@ const STORY = [
   { when: 'Осень 2026', title: 'Монеты и мерч школы', text: 'По инициативе библиотекаря появилась система мотивации: за прочитанные книги и одобренные отзывы ученики получают монеты и обменивают их на мерч школы.', gold: true }
 ]
 
-const TEAM = ['Margulan', 'Ziyada', 'Olzhas', 'Nursayat']
-const TEAM_COLORS = [BLUE, INK, '#2F6B4F', '#B5502F']
+const TEAM = ['Margulan', 'Ziyada', 'Olzhas', 'Nursayat', 'Erasyl', 'Bekarys']
+const TEAM_COLORS = [BLUE, INK, '#2F6B4F', '#B5502F', '#5B4B8A', '#7A5A12']
 
 function StorySection() {
   const listRef = useRef(null)
