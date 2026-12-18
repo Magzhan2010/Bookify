@@ -14,6 +14,7 @@ import { useTeamMe } from '../../lib/useTeamMe'
 import { useMyAvatar } from '../../lib/useMyAvatar'
 import NotificationBell from '../NotificationBell'
 import CoinCard from './CoinCard'
+import RevisionBanner from '../RevisionBanner'
 import MeetingBanner from '../MeetingBanner'
 import { useT, LangSwitch } from '../../lib/i18n'
 
@@ -97,6 +98,7 @@ export default function StudentShell({ children }) {
             <span className="font-book text-[20px] font-semibold text-[var(--color-text-primary)]">Bookify</span>
           </Link>
           <MeetingBanner className="mx-4 sm:mx-6 lg:mx-8 mt-4" />
+          <RevisionBanner className="mx-4 sm:mx-6 lg:mx-8 mt-4" />
           {children}
         </div>
         <BottomNav isStudent={isStudent} isTeacher={user?.role === 'teacher'} />

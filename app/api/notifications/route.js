@@ -20,7 +20,9 @@ export async function GET(req) {
       `SELECT b.id, b.due_date, bk.title, b.book_id, to_char(b.due_date, 'YYYY-MM-DD') AS d,
               (b.due_date < NOW()) AS overdue
          FROM borrows b JOIN books bk ON bk.id = b.book_id
-        WHERE b.user_id = $1 AND b.status = 'active' AND b.due_date < NOW() + INTERVAL '2 days'`, [me.id])
+        WHERE b.user_id = $1 AND b.status = 'active' AND b.due_date < NOW() + INTERVAL '2 days'
+          AND NOT EXISTS (SELECT 1 FROM revision_items ri JOIN revisions r ON r.id = ri.revision_id
+                           WHERE ri.borrow_id = b.id AND r.status = 'active' AND ri.status = 'in')`, [me.id])
     for (const b of due.rows) {
       await notify(pool, me.id, b.overdue
         ? { kind: 'overdue', title: `Срок прошёл: ${b.title}`, body: 'Верни книгу или попроси библиотекаря продлить срок.', link: `/books/${b.book_id}`, dedupeKey: `overdue-${b.id}-${b.d}` }

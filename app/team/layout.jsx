@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutGrid, ListChecks, FileText, Users2, Activity, GraduationCap,
-  BarChart3, Trophy, Sparkles, Library, Quote, LogOut, BookOpen, BookMarked, Menu, X, Crown, CalendarClock, MessageSquareText, ArrowDownToLine, Megaphone
+  BarChart3, Trophy, Sparkles, ClipboardCheck, Library, Quote, LogOut, BookOpen, BookMarked, Menu, X, Crown, CalendarClock, MessageSquareText, ArrowDownToLine, Megaphone
 } from 'lucide-react'
 import { ThemeToggle } from '../../components/ThemeContext'
 import { Avatar } from '../../components/team/ui'
@@ -47,6 +47,7 @@ const GROUPS = [
       { href: '/team/returns', label: 'Принять возврат', icon: ArrowDownToLine },
       { href: '/team/loans', label: 'Книги на руках', icon: CalendarClock },
       { href: '/team/wishlist', label: 'Хотят прочитать', icon: Sparkles },
+      { href: '/team/revision', label: 'Ревизия', icon: ClipboardCheck },
       { href: '/team/quotes', label: 'Цитаты', icon: Quote }
     ]
   }
