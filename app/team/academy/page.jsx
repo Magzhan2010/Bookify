@@ -75,7 +75,7 @@ export default function AcademyPage() {
                     <Surface className="h-full overflow-hidden flex flex-col transition-colors group-hover:border-[var(--color-border-strong)]">
                       <div className="px-5 pt-5 pb-4 text-white" style={{ background: c.color || '#1f2a5c' }}>
                         <div className="flex items-start justify-between gap-3">
-                          <h2 className="text-[20px] font-semibold leading-snug">{c.title}</h2>
+                          <h2 className="text-[20px] font-semibold leading-snug text-white">{c.title}</h2>
                           {done && <span className="shrink-0 w-7 h-7 rounded-full bg-white/20 grid place-items-center"><Check size={16} /></span>}
                         </div>
                         <div className="mt-1 text-[13px] text-white/75">

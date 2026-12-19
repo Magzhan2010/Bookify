@@ -84,7 +84,7 @@ export default function CoursePage() {
       <div className="rounded-[22px] px-5 sm:px-7 py-6 mb-5 text-white" style={{ background: color }}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
-            <h1 className="text-[26px] sm:text-[32px] font-semibold leading-tight">{data.course.title}</h1>
+            <h1 className="text-[26px] sm:text-[32px] font-semibold leading-tight text-white">{data.course.title}</h1>
             {data.course.description && <p className="mt-2 text-[14px] text-white/80 leading-relaxed">{data.course.description}</p>}
           </div>
           <div className="text-right">
