@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   LayoutGrid, ListChecks, FileText, Users2, Activity, GraduationCap,
-  BarChart3, Trophy, Sparkles, ClipboardCheck, Library, Quote, LogOut, BookOpen, BookMarked, Menu, X, Crown, CalendarClock, MessageSquareText, ArrowDownToLine, Megaphone
+  BarChart3, Trophy, Sparkles, ClipboardCheck, Library, Quote, LogOut, BookOpen, BookMarked, Menu, X, Crown, CalendarClock, MessageSquareText, ArrowDownToLine, Megaphone, Sprout
 } from 'lucide-react'
 import { ThemeToggle } from '../../components/ThemeContext'
 import { Avatar } from '../../components/team/ui'
@@ -28,7 +28,10 @@ const GROUPS = [
   },
   {
     title: 'Команда',
-    items: [{ href: '/team/people', label: 'Команды и люди', icon: Users2 }]
+    items: [
+      { href: '/team/people', label: 'Команды и люди', icon: Users2 },
+      { href: '/team/academy', label: 'Академия', icon: Sprout }
+    ]
   },
   {
     title: 'Ученики',
