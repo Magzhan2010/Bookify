@@ -1,11 +1,11 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useRef } from 'react'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 
 /**
- * Скролл главной в духе «дорогих» сайтов:
- *  - SmoothScroll — колёсико мыши прокручивает плавно, с инерцией (на телефонах и при «уменьшить движение» — обычный скролл);
+ * Скролл главной в духе «дорогих» сайтов. Сам скролл — обычный браузерный (быстрый),
+ * эффекты привязаны к его положению:
  *  - TextReveal — фраза закреплена и проявляется слово за словом;
  *  - StackSteps — «Как это работает»: карточки выезжают и ложатся стопкой;
  *  - CoverWall — наклонная стена обложек, ряды едут в разные стороны;
@@ -15,61 +15,6 @@ import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion
 const INK = '#1f2a5c'
 const BLUE = '#1a56db'
 const serif = { fontFamily: 'var(--font-literata), Georgia, serif' }
-
-/* ------------------------------------------------------------------ */
-export function SmoothScroll() {
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    if (window.matchMedia('(pointer: coarse)').matches) return
-    const root = document.documentElement
-    const prev = root.style.scrollBehavior
-    root.style.scrollBehavior = 'auto' // иначе браузер сам сглаживает каждый шаг и всё дёргается
-    let target = window.scrollY, cur = window.scrollY, raf = 0, running = false
-    const max = () => root.scrollHeight - window.innerHeight
-
-    const step = () => {
-      cur += (target - cur) * 0.11
-      if (Math.abs(target - cur) < 0.5) { cur = target; running = false; window.scrollTo(0, cur); return }
-      window.scrollTo(0, cur)
-      raf = requestAnimationFrame(step)
-    }
-    const onWheel = (e) => {
-      if (e.ctrlKey || e.defaultPrevented) return
-      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
-      // Внутренние прокручиваемые блоки (списки, модалки) крутятся как обычно
-      for (let el = e.target; el && el !== document.body; el = el.parentElement) {
-        const oy = getComputedStyle(el).overflowY
-        if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight + 1) return
-      }
-      e.preventDefault()
-      const d = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * window.innerHeight : e.deltaY
-      if (!running) { cur = window.scrollY; target = cur }
-      target = Math.max(0, Math.min(max(), target + d))
-      if (!running) { running = true; raf = requestAnimationFrame(step) }
-    }
-    const onScroll = () => { if (!running) { cur = target = window.scrollY } }
-    window.addEventListener('wheel', onWheel, { passive: false })
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('wheel', onWheel)
-      window.removeEventListener('scroll', onScroll)
-      root.style.scrollBehavior = prev
-    }
-  }, [])
-  return null
-}
-
-/* ------------------------------------------------------------------ */
-/** Главный экран мягко уходит вверх и бледнеет, пока его прокручивают. */
-export function ParallaxOut({ children }) {
-  const still = useReducedMotion()
-  const { scrollY } = useScroll()
-  const y = useTransform(scrollY, [0, 700], [0, -70])
-  const opacity = useTransform(scrollY, [0, 650], [1, 0.35])
-  if (still) return children
-  return <motion.div style={{ y, opacity }}>{children}</motion.div>
-}
 
 /* ------------------------------------------------------------------ */
 const PHRASE = 'Каждая книга школьной библиотеки теперь живёт онлайн. Ты видишь, что читают другие, берёшь книгу за минуту, пишешь отзыв — и получаешь монеты, которые меняются на призы.'
@@ -87,7 +32,7 @@ export function TextReveal() {
     )
   }
   return (
-    <section ref={ref} aria-label="О Bookify" className="relative h-[220vh]">
+    <section ref={ref} aria-label="О Bookify" className="relative h-[160vh]">
       <div className="sticky top-0 h-screen flex items-center justify-center px-6">
         <p className="max-w-[1000px] text-center text-[30px] sm:text-[46px] leading-[1.3] tracking-[-0.01em]" style={serif}>
           {words.map((w, i) => <Word key={i} progress={scrollYProgress} range={[i / words.length * 0.85, (i + 1) / words.length * 0.85]}>{w}</Word>)}
@@ -186,7 +131,7 @@ function StackCard({ card: c, i, n, progress }) {
   return (
     <div className={last ? '' : 'h-[78vh] sm:h-[85vh]'}>
       <motion.article
-        className="sticky rounded-[28px] sm:rounded-[32px] p-7 sm:p-12 lg:p-14 grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-8 md:gap-12 items-center min-h-[440px] md:min-h-[520px] origin-top shadow-[0_-8px_40px_rgba(31,42,92,0.12)]"
+        className="sticky rounded-[28px] sm:rounded-[32px] p-7 sm:p-12 lg:p-14 grid md:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)] gap-8 md:gap-12 items-center min-h-[440px] md:min-h-[520px] origin-top will-change-transform shadow-[0_-6px_24px_rgba(31,42,92,0.10)]"
         style={{ top: `calc(88px + ${i * 18}px)`, background: c.bg, scale: still ? 1 : scale }}
       >
         <div className="flex flex-col gap-4">
@@ -205,31 +150,30 @@ export function CoverWall({ books = [] }) {
   const ref = useRef(null)
   const still = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
-  const r1 = useTransform(scrollYProgress, [0, 1], [-200, -1100])
-  const r2 = useTransform(scrollYProgress, [0, 1], [-1300, -400])
-  const r3 = useTransform(scrollYProgress, [0, 1], [-450, -1450])
-  const scale = useTransform(scrollYProgress, [0, 0.5], [1.15, 1])
+  const r1 = useTransform(scrollYProgress, [0, 1], [-120, -620])
+  const r2 = useTransform(scrollYProgress, [0, 1], [-760, -260])
+  const r3 = useTransform(scrollYProgress, [0, 1], [-300, -860])
   if (books.length < 6) return null
   // Каждая книга — в одном ряду; ряды начинаются с разных книг, повторов рядом нет
-  const rows = [0, 1, 2].map(r => books.filter((_, i) => i % 3 === r))
-  const fill = (row) => row.length >= 14 ? row : [...row, ...row, ...row].slice(0, 14)
+  const rows = [0, 1, 2].map(r => books.slice(0, 36).filter((_, i) => i % 3 === r))
+  const fill = (row) => row.length >= 12 ? row : [...row, ...row, ...row].slice(0, 12)
   const speeds = [r1, r2, r3]
   return (
-    <section ref={ref} aria-label="Что сейчас читают в школе" className="relative mt-20 sm:mt-28 h-[90vh] min-h-[640px] overflow-hidden" style={{ background: INK }}>
-      <motion.div aria-hidden className="absolute -left-[15%] -right-[15%] top-[-6%] bottom-[-6%] flex flex-col justify-center gap-5 sm:gap-6 origin-center"
-        style={{ rotate: -7, scale: still ? 1 : scale }}>
+    <section ref={ref} aria-label="Что сейчас читают в школе" className="relative mt-16 sm:mt-24 h-[640px] sm:h-[720px] overflow-hidden" style={{ background: '#F2EFE7' }}>
+      <div aria-hidden className="absolute -left-[12%] -right-[12%] top-0 bottom-0 flex flex-col justify-center gap-5 sm:gap-6" style={{ transform: 'rotate(-6deg)' }}>
         {rows.map((row, k) => (
-          <motion.div key={k} className="flex gap-4 sm:gap-6 w-max" style={{ x: still ? -300 : speeds[k] }}>
+          <motion.div key={k} className="flex gap-4 sm:gap-6 w-max will-change-transform" style={{ x: still ? -300 : speeds[k] }}>
             {fill(row).map((b, i) => (
-              <img key={`${b.id}-${i}`} src={b.cover} alt="" loading="lazy"
-                className="w-[110px] sm:w-[160px] aspect-[2/3] object-cover rounded-[3px_7px_7px_3px] shadow-[0_14px_28px_rgba(0,0,0,0.3)]" />
+              <img key={`${b.id}-${i}`} src={b.cover} alt="" loading="lazy" decoding="async" width="160" height="240"
+                className="w-[104px] sm:w-[150px] h-auto aspect-[2/3] object-cover rounded-[3px_7px_7px_3px] shadow-[0_10px_22px_rgba(31,42,92,0.18)]" />
             ))}
           </motion.div>
         ))}
-      </motion.div>
-      <div aria-hidden className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 46% 42% at 50% 50%, rgba(31,42,92,.6), rgba(31,42,92,.1) 70%, rgba(31,42,92,0))' }} />
+      </div>
+      {/* Края стены растворяются в бумаге — блок не выглядит вставкой */}
+      <div aria-hidden className="absolute inset-0 pointer-events-none" style={{ background: 'linear-gradient(#F2EFE7, rgba(242,239,231,0) 22%, rgba(242,239,231,0) 78%, #F2EFE7), linear-gradient(90deg, #F2EFE7, rgba(242,239,231,0) 14%, rgba(242,239,231,0) 86%, #F2EFE7)' }} />
       <div className="absolute inset-0 flex items-center justify-center p-5">
-        <div className="w-full max-w-[560px] rounded-[28px] px-7 py-9 sm:px-12 sm:py-11 text-center flex flex-col items-center gap-3.5 shadow-[0_30px_80px_rgba(0,0,0,0.35)]" style={{ background: '#F2EFE7' }}>
+        <div className="w-full max-w-[540px] rounded-[28px] px-7 py-9 sm:px-12 sm:py-11 text-center flex flex-col items-center gap-3.5 shadow-[0_24px_60px_rgba(31,42,92,0.22)]" style={{ background: '#FFFDF8' }}>
           <h2 className="text-[32px] sm:text-[42px] leading-[1.1] font-medium" style={serif}>Что сейчас читают в школе</h2>
           <p className="text-[16px] sm:text-[17px] leading-[1.55] text-[#3a4470]">Здесь только книги из нашей библиотеки. Любую можно взять — после отзыва придут монеты.</p>
           <a href="/library" className="mt-1.5 px-7 py-3.5 rounded-full text-[16px] font-medium text-white transition-transform hover:-translate-y-0.5" style={{ background: BLUE }}>Открыть каталог</a>

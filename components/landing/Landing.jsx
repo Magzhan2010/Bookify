@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import { SmoothScroll, ParallaxOut, TextReveal, StackSteps, CoverWall, Photos } from './Scroll'
+import { TextReveal, StackSteps, CoverWall, Photos } from './Scroll'
 import { LANDING_PHOTOS } from '../../lib/landingPhotos'
 
 /* Палитра «бумага»: светлый фон, тёмно-синие чернила, фирменные синий и золотой */
@@ -22,10 +22,9 @@ const serif = { fontFamily: 'var(--font-literata), Georgia, serif' }
 export default function Landing({ books = [], wall = [], feed = [], fontClass = '' }) {
   return (
     <div className={`${fontClass} landing-paper`} style={{ background: PAPER, color: INK, fontFamily: 'var(--font-onest), system-ui, sans-serif' }}>
-      <SmoothScroll />
       <Header />
       <main className="overflow-x-clip">
-        <ParallaxOut><Hero books={books.slice(0, 11)} /></ParallaxOut>
+        <Hero books={books.slice(0, 11)} />
         <TextReveal />
         <LiveFeed initial={feed} />
         <CoverWall books={wall.length >= 6 ? wall : books} />
