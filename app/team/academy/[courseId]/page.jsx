@@ -60,7 +60,7 @@ export default function CoursePage() {
 
   if (!data) {
     return (
-      <div className="grid lg:grid-cols-[320px_1fr] gap-5">
+      <div className="grid lg:grid-cols-[260px_1fr] xl:grid-cols-[300px_1fr] gap-5">
         <Skeleton className="h-[420px] rounded-[22px]" />
         <Skeleton className="h-[520px] rounded-[22px]" />
       </div>
@@ -103,7 +103,7 @@ export default function CoursePage() {
           {data.is_lead && <> <Link href="/team/academy/manage" className="text-[var(--color-brand)] underline">Добавить</Link></>}
         </Surface>
       ) : (
-        <div className="grid lg:grid-cols-[320px_1fr] gap-5 items-start">
+        <div className="grid lg:grid-cols-[260px_1fr] xl:grid-cols-[300px_1fr] gap-5 items-start">
           <Surface className="p-2 lg:sticky lg:top-4">
             <ol>
               {lessons.map((l, i) => {
