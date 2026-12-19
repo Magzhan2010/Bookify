@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { SmoothScroll, ParallaxOut, TextReveal, StackSteps, CoverWall, Photos } from './Scroll'
+import { LANDING_PHOTOS } from '../../lib/landingPhotos'
 
 /* Палитра «бумага»: светлый фон, тёмно-синие чернила, фирменные синий и золотой */
 const PAPER = '#F2EFE7'
@@ -17,16 +19,19 @@ const TINTS = ['#EFE7D6', '#DCE4F3', '#F3E6C8', '#E3E8F2', '#F5DDD6', '#DDE0EB',
 
 const serif = { fontFamily: 'var(--font-literata), Georgia, serif' }
 
-export default function Landing({ books = [], feed = [], fontClass = '' }) {
+export default function Landing({ books = [], wall = [], feed = [], fontClass = '' }) {
   return (
     <div className={`${fontClass} landing-paper`} style={{ background: PAPER, color: INK, fontFamily: 'var(--font-onest), system-ui, sans-serif' }}>
+      <SmoothScroll />
       <Header />
       <main className="overflow-x-clip">
-        <Hero books={books.slice(0, 11)} />
+        <ParallaxOut><Hero books={books.slice(0, 11)} /></ParallaxOut>
+        <TextReveal />
         <LiveFeed initial={feed} />
-        <Ribbon books={books} />
+        <CoverWall books={wall.length >= 6 ? wall : books} />
         <StorySection />
-        <Steps />
+        <StackSteps books={books.slice(3)} photo={LANDING_PHOTOS.find(p => p.step === 'issue')} />
+        <Photos photos={LANDING_PHOTOS} />
         <Beyond books={books} />
         <FinalCta />
         <SchoolFooter />
@@ -186,24 +191,6 @@ function readersLabel(n) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Лента обложек: бесконечно и медленно едет, на наведении замирает     */
-/* ------------------------------------------------------------------ */
-function Ribbon({ books }) {
-  if (books.length < 4) return null
-  const row = [...books, ...books]
-  return (
-    <section aria-label="Обложки книг каталога" className="pt-20 sm:pt-24 ribbon-mask">
-      <div className="ribbon-track flex gap-4 sm:gap-5 w-max">
-        {row.map((b, i) => (
-          <img key={i} src={b.cover} alt="" loading="lazy" aria-hidden={i >= books.length}
-            className="h-[150px] sm:h-[200px] w-auto max-w-[150px] object-cover rounded-[3px_7px_7px_3px] shadow-[0_12px_26px_rgba(31,42,92,0.16)]" />
-        ))}
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
 /* Сейчас читают: настоящие события, только класс и книга              */
 /* ------------------------------------------------------------------ */
 function LiveFeed({ initial }) {
@@ -345,41 +332,6 @@ function StorySection() {
           ))}
         </ol>
       </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-function Steps() {
-  const items = [
-    ['Возьми книгу', 'Выбери в каталоге и забери в библиотеке. Срок возврата — в кабинете.'],
-    ['Прочитай', 'Чем объёмнее книга, тем больше монет: страницы и слова уже посчитаны.'],
-    ['Напиши отзыв', 'Своими словами. Команда читает каждый и одобряет или просит доработать.'],
-    ['Получи монеты', 'До 55 монет за книгу. Их можно обменять на мерч школы, а класс поднимается в рейтинге.']
-  ]
-  return (
-    <section id="steps" className="max-w-[1280px] mx-auto px-5 sm:px-10 lg:px-12 pt-28 sm:pt-32 scroll-mt-20">
-      <Reveal>
-        <h2 className="text-[34px] sm:text-[44px] leading-[1.1] font-medium mb-10 max-w-[18em]" style={serif}>От полки до рейтинга — четыре шага</h2>
-      </Reveal>
-      <motion.ol
-        className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4"
-        initial="hidden" whileInView="show" viewport={{ once: true, margin: '-80px' }}
-        variants={{ show: { transition: { staggerChildren: 0.1 } } }}
-      >
-        {items.map(([title, text], i) => {
-          const last = i === items.length - 1
-          return (
-            <motion.li key={title} variants={fadeUp}
-              className="rounded-[24px] p-7 flex flex-col gap-3.5 min-h-[220px] transition-transform duration-300 hover:-translate-y-1"
-              style={last ? { background: INK, color: '#fff' } : { background: '#fff' }}>
-              <span className="text-[40px] leading-none" style={{ ...serif, color: last ? GOLD : BLUE }}>{i + 1}</span>
-              <h3 className="text-[20px] font-semibold">{title}</h3>
-              <p className="text-[15px] leading-[1.55]" style={{ color: last ? '#cdd3f0' : INK_SOFT }}>{text}</p>
-            </motion.li>
-          )
-        })}
-      </motion.ol>
     </section>
   )
 }

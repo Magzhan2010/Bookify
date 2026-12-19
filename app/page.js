@@ -6,14 +6,15 @@ import { landingBooks, landingFeed } from '../lib/landing'
 export const revalidate = 300
 
 async function load() {
-  const [books, feed] = await Promise.all([
-    landingBooks(20).catch(e => { console.error('[landing] books', e.message); return [] }),
+  // Для стены обложек берём больше книг, чтобы обложки не повторялись
+  const [wall, feed] = await Promise.all([
+    landingBooks(60).catch(e => { console.error('[landing] books', e.message); return [] }),
     landingFeed(8).catch(e => { console.error('[landing] feed', e.message); return [] })
   ])
-  return { books, feed }
+  return { books: wall.slice(0, 20), wall, feed }
 }
 
 export default async function LandingPage() {
-  const { books, feed } = await load()
-  return <Landing books={books} feed={feed} fontClass={`${literata.variable} ${onest.variable}`} />
+  const { books, wall, feed } = await load()
+  return <Landing books={books} wall={wall} feed={feed} fontClass={`${literata.variable} ${onest.variable}`} />
 }
