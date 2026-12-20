@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { X, ArrowRight } from 'lucide-react'
+import { X, ArrowRight, BookOpen } from 'lucide-react'
 import SanaOrb from '../sana/SanaOrb'
 import { ASSISTANT_NAME, AI_URL, QUICK } from '../../lib/assistant'
 
@@ -96,7 +96,11 @@ export default function Assistant() {
         thinking: false,
         fromAi: !!data.answer,
         fromRules: !data.answer && (data.sources || []).length > 0,
-        note: !data.answer && data.limit_reached ? 'Лимит вопросов к ИИ на сегодня закончился — отвечаю готовыми фактами из правил.' : null
+        note: !data.answer && data.limit_reached
+          ? 'Лимит вопросов к ИИ на сегодня закончился — отвечаю готовыми фактами из правил.'
+          : !data.answer && data.busy
+            ? 'Sana сейчас перегружена, поэтому ответ попроще — без описаний книг. Попробуй спросить чуть позже.'
+            : null
       })
     } catch (e) {
       patchLast({ text: e.message || 'Не получилось ответить. Попробуй ещё раз.', thinking: false, error: true })
@@ -229,10 +233,7 @@ function Bubble({ m }) {
           {m.books.map(b => (
             <Link key={b.id} href={b.url} className="shrink-0 w-[96px] group">
               <div className="h-[136px] rounded-[8px] overflow-hidden bg-[#E8EAF2] shadow-[0_6px_14px_rgba(20,24,60,0.16)] transition-transform group-hover:-translate-y-0.5">
-                {b.cover_url
-                  // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={b.cover_url} alt="" className="w-full h-full object-cover" loading="lazy" />
-                  : <div className="w-full h-full p-2 flex items-end text-[11px] font-semibold text-[#14172B]">{b.title}</div>}
+                <Cover book={b} />
               </div>
               <div className="mt-1.5 text-[12px] font-semibold leading-tight line-clamp-2">{b.title}</div>
               <div className={`text-[11px] ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</div>
@@ -240,6 +241,31 @@ function Bubble({ m }) {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+const hasAuthor = a => !!a && !/^[\s—–-]*$/.test(a)
+
+// Обложка книги. Если её нет или картинка не загрузилась — аккуратная заглушка в цветах Sana, а не серый прямоугольник
+const COVER_TONES = [
+  ['#2B5BFF', '#7B5CFF'],
+  ['#7B5CFF', '#FF7AD9'],
+  ['#3DD6F5', '#2B5BFF'],
+  ['#FF7AD9', '#7B5CFF']
+]
+function Cover({ book }) {
+  const [broken, setBroken] = useState(false)
+  if (book.cover_url && !broken) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={book.cover_url} alt="" className="w-full h-full object-cover" loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  }
+  const [a, b] = COVER_TONES[Math.abs(Number(book.id) || 0) % COVER_TONES.length]
+  return (
+    <div className="relative w-full h-full flex flex-col justify-between p-1.5 text-white" style={{ background: `linear-gradient(150deg, ${a}, ${b})` }}>
+      <span className="absolute left-0 top-0 bottom-0 w-[5px] bg-black/15" aria-hidden="true" />
+      <BookOpen size={14} className="ml-1 opacity-80" aria-hidden="true" />
+      <span lang="ru" className="ml-1 text-[9px] font-semibold leading-tight line-clamp-4 hyphens-auto break-words">{book.title}</span>
     </div>
   )
 }
@@ -260,14 +286,11 @@ function PicksAnswer({ layout }) {
             className="group flex gap-3 p-2.5 rounded-[18px] bg-[#F2F3F8] transition-colors hover:bg-[#EAECF5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B5BFF]"
           >
             <div className="shrink-0 w-[64px] h-[92px] rounded-[8px] overflow-hidden bg-[#E2E5EF] shadow-[0_4px_10px_rgba(20,24,60,0.14)] transition-transform group-hover:-translate-y-0.5">
-              {b.cover_url
-                // eslint-disable-next-line @next/next/no-img-element
-                ? <img src={b.cover_url} alt="" className="w-full h-full object-cover" loading="lazy" />
-                : <div className="w-full h-full p-1.5 flex items-end text-[10px] font-semibold leading-tight text-[#14172B]">{b.title}</div>}
+              <Cover book={b} />
             </div>
             <div className="min-w-0 flex-1 py-0.5">
               <div className="text-[14px] font-semibold leading-snug text-[#14172B] line-clamp-2">{b.title}</div>
-              {b.author && <div className="mt-0.5 text-[12px] text-[#5d6587] truncate">{b.author}</div>}
+              {hasAuthor(b.author) && <div className="mt-0.5 text-[12px] text-[#5d6587] truncate">{b.author}</div>}
               {note && <p className="mt-1.5 text-[13px] leading-snug text-[#2a2f4a]">{note}</p>}
               <div className={`mt-1.5 text-[11px] font-medium ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</div>
             </div>

@@ -9,6 +9,7 @@
 Если ни один не ответил — вернём None, и сайт покажет ответ по базе знаний.
 """
 import os
+import time
 
 import httpx
 
@@ -79,6 +80,42 @@ async def _openai_style(client, url, key, model, messages, extra_headers=None, m
     return text.strip()
 
 
+# У бесплатного Groq у каждой модели свой дневной лимит (сейчас 100 запросов в день на модель).
+# Кончился у одной — переходим на следующую и запоминаем, чтобы не стучаться в закрытую дверь.
+GROQ_BACKUP = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+_exhausted: dict[str, float] = {}
+
+
+def _usable(model: str) -> bool:
+    return time.time() >= _exhausted.get(model, 0)
+
+
+def _mark(model: str, err: Exception):
+    msg = str(err)
+    if "429" in msg:
+        # дневной лимит — отдыхаем час, минутный — минуту
+        _exhausted[model] = time.time() + (3600 if "per day" in msg else 60)
+
+
+async def _groq_chain(client, key, first: list[str], messages: list[dict], max_tokens: int):
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    order = []
+    for m in first:
+        if m and m not in order:
+            order.append(m)
+    for model in order:
+        if not _usable(model):
+            continue
+        try:
+            text = await _openai_style(client, url, key, model, messages, max_tokens=max_tokens)
+            return text, model
+        except Exception as e:
+            _mark(model, e)
+            print("[groq]", model, repr(e)[:300])
+    return None, None
+
+
+
 async def generate(messages: list[dict]) -> dict | None:
     """→ {"text", "provider", "model"} или None."""
     groq_key = os.environ.get("GROQ_API_KEY")
@@ -86,12 +123,13 @@ async def generate(messages: list[dict]) -> dict | None:
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         if groq_key:
             try:
-                model = await _pick_groq_model(client, groq_key)
-                text = await _openai_style(client, "https://api.groq.com/openai/v1/chat/completions", groq_key, model, messages)
-                return {"text": text, "provider": "groq", "model": model}
+                main = await _pick_groq_model(client, groq_key)
             except Exception as e:
-                _groq_model["id"] = None  # в следующий раз выберем заново
                 print("[groq]", repr(e))
+                main = None
+            text, model = await _groq_chain(client, groq_key, [main, *GROQ_BACKUP], messages, 900)
+            if text:
+                return {"text": text, "provider": "groq", "model": model}
         if or_key:
             for model in OPENROUTER_MODELS:
                 try:
@@ -105,30 +143,20 @@ async def generate(messages: list[dict]) -> dict | None:
     return None
 
 
-# Служебные задачи (превратить просьбу в слова для поиска) решает та же сильная модель:
-# маленькая gpt-oss-20b путается и зацикливается. Она — запасной вариант, у неё свой дневной лимит.
+# Служебные задачи (превратить просьбу в слова для поиска): сначала Qwen, потом основная модель;
+# маленькая gpt-oss-20b путается и зацикливается, она — последний вариант.
 GROQ_LIGHT_MODEL = os.environ.get("GROQ_LIGHT_MODEL", "openai/gpt-oss-20b")
+QUICK_MODEL = os.environ.get("GROQ_QUICK_MODEL", "qwen/qwen3.8-27b")
 
 
 async def quick(messages: list[dict], max_tokens: int = 400) -> str | None:
+    """Служебный запрос. Сначала средняя модель (Qwen), чтобы не тратить лимит основной."""
     groq_key = os.environ.get("GROQ_API_KEY")
     if not groq_key:
         return None
-    url = "https://api.groq.com/openai/v1/chat/completions"
     async with httpx.AsyncClient(timeout=10) as client:
-        try:
-            models = [await _pick_groq_model(client, groq_key)]
-        except Exception as e:
-            print("[quick]", repr(e))
-            models = []
-        if GROQ_LIGHT_MODEL not in models:
-            models.append(GROQ_LIGHT_MODEL)
-        for model in models:
-            try:
-                return await _openai_style(client, url, groq_key, model, messages, max_tokens=max_tokens)
-            except Exception as e:
-                print("[quick]", model, repr(e))
-    return None
+        text, _ = await _groq_chain(client, groq_key, [QUICK_MODEL, "openai/gpt-oss-120b", GROQ_LIGHT_MODEL], messages, max_tokens)
+        return text
 
 
 def configured() -> list[str]:

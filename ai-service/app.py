@@ -304,7 +304,12 @@ async def chat(body: ChatIn, request: Request):
     after_books = any(m.get("role") == "assistant" and "«" in str(m.get("content", "")) for m in body.history[-2:])
     maybe_books = asked_books or after_books or not (about_rules or GREETING.search(q))
     earlier = [str(m.get("content", ""))[:200] for m in body.history[-4:] if m.get("role") == "user"]
-    terms = await search_terms(q, _catalog.get("genres", ""), earlier) if (use_llm and maybe_books and (cq or after_books)) else ""
+    # Если ученик прямо попросил и слова сами хорошо находят книги («книги про космос») — модель для поиска не зовём,
+    # бережём дневной лимит. Иначе просим модель понять тему.
+    direct = index.top(cq, k=3, min_score=1.5) if (index and cq) else []
+    strong = asked_books and len(direct) >= 3 and direct[2][1] >= 5 and not after_books
+    need_terms = use_llm and maybe_books and (cq or after_books) and not strong
+    terms = await search_terms(q, _catalog.get("genres", ""), earlier) if need_terms else ""
     wants_books = asked_books or bool(terms)
 
     # Просьба посоветовать книгу — это не вопрос по правилам, поэтому из базы знаний берём только точные совпадения
@@ -393,4 +398,5 @@ async def chat(body: ChatIn, request: Request):
         "layout": layout,
         "sources": [f["title"] for f in facts],
         "search": query,
+        "busy": bool(use_llm and not llm),  # ИИ не ответил (лимит Groq или сбой) — показали ответ без ИИ
     }
