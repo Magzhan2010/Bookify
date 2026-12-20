@@ -53,7 +53,8 @@ async def catalog() -> tuple[list[dict], BM25 | None]:
     except Exception as e:  # каталог недоступен — отвечаем без книг
         print("[catalog]", repr(e))
         return _catalog["books"], _catalog["index"]
-    _catalog.update(at=time.time(), books=books, index=BM25([book_doc(b) for b in books]) if books else None)
+    _catalog.update(at=time.time(), books=books, genres=top_genres(books),
+                    index=BM25([book_doc(b) for b in books]) if books else None)
     return books, _catalog["index"]
 
 
@@ -125,21 +126,35 @@ def catalog_query(q: str) -> str:
     return " ".join(words)
 
 
-async def search_terms(q: str) -> str:
+def top_genres(books: list[dict], n: int = 70) -> str:
+    cnt: dict[str, int] = {}
+    for b in books:
+        for g in re.split(r"[/,]", b.get("genre") or ""):
+            g = g.strip()
+            if g:
+                cnt[g] = cnt.get(g, 0) + 1
+    return ", ".join(sorted(cnt, key=cnt.get, reverse=True)[:n])
+
+
+async def search_terms(q: str, genres: str) -> str:
     """Слова в названиях книг редко совпадают с просьбой: «про программистов» → в каталоге «Стив Джобс».
     Поэтому сначала просим лёгкую модель расписать тему словами, по которым такие книги находятся."""
     text = await quick([
         {"role": "system", "content": (
-            "Ученик просит совет книги в школьной библиотеке. Напиши 10–15 слов и имён для поиска таких книг "
-            "по названиям, жанрам и описаниям: саму тему, близкие темы, жанры, известных людей и компании по теме. "
-            "По-русски, при необходимости по-английски. Только слова через запятую, без пояснений. "
+            "Ты библиотекарь школьной библиотеки. В ней в основном художественные книги, деловая литература, "
+            "саморазвитие, психология, биографии, научпоп и энциклопедии; специальных учебников и технических книг почти нет. "
+            f"Жанры в каталоге: {genres}.\n"
+            "Ученик просит совет. Напиши 12–18 слов для поиска подходящих книг по названиям, жанрам и описаниям: "
+            "тему и близкие темы; подходящие жанры из списка; известных людей, о которых пишут биографии по этой теме, "
+            "и компании, связанные с темой. Имена пиши по-русски, как в русских изданиях (Стив Джобс, а не Steve Jobs). "
+            "Если в просьбе опечатка, пиши слова правильно. Только слова через запятую, без пояснений. "
             "Если в просьбе нет темы (например, «посоветуй что-нибудь»), ответь одним словом: НЕТ."
         )},
         {"role": "user", "content": q},
     ])
     if not text or text.strip().upper().startswith("НЕТ"):
         return ""
-    return re.sub(r"[\n;]+", ", ", text)[:400]
+    return re.sub(r"[\n;]+", ", ", text)[:500]
 
 
 def mentioned(answer: str, books: list[dict]) -> list[dict]:
@@ -200,9 +215,9 @@ async def chat(body: ChatIn, request: Request):
     cq = catalog_query(q)
     found, query = [], cq
     if wants_books:
-        terms = await search_terms(q) if (use_llm and cq) else ""
-        # слова самого ученика весят вдвое больше подсказок модели
-        query = f"{cq} {cq} {terms}".strip()
+        terms = await search_terms(q, _catalog.get("genres", "")) if (use_llm and cq) else ""
+        # если модель расписала тему — ищем по её словам (в них исправлены опечатки), иначе по словам ученика
+        query = f"{cq} {terms}".strip()
         ranked = index.top(query, k=8, min_score=1.5) if index and query else []
         found = [books_all[i] for i, _ in ranked]
         if not cq:  # тема не названа — советуем из популярного
