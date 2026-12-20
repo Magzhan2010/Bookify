@@ -189,20 +189,38 @@ def _full(b: dict) -> str:
     return _norm((b.get("title") or "").split("/")[0])
 
 
-def find_books(text: str, books: list[dict]) -> list[dict]:
-    """Какие книги названы в тексте. Учитывает, что «Илон Маск» — часть «Илон Маск. Прыжок к звёздам»,
-    и что книг с одинаковым названием бывает несколько (тогда выбираем ту, чей автор упомянут)."""
-    n = _norm(text)
-    full = [b for b in books if _full(b) and _full(b) in n]
-    full = [b for b in full if not any(_full(b) != _full(o) and _full(b) in _full(o) for o in full)]
-    picked, by_title = [], {}
-    for b in full:
+def _pick_same_title(cands: list[dict], n: str) -> list[dict]:
+    """Книг с одинаковым названием бывает несколько («Илон Маск» Айзексона и Вэнса) — берём ту, чей автор упомянут."""
+    by_title = {}
+    for b in cands:
         surname = _norm((b.get("author") or "").split(",")[0]).split()[-1:] or [""]
         score = 1 if surname[0] and surname[0] in n else 0
         t = _full(b)
         if t not in by_title or score > by_title[t][0]:
             by_title[t] = (score, b)
-    picked = [v[1] for v in by_title.values()]
+    return [v[1] for v in by_title.values()]
+
+
+def find_books(text: str, books: list[dict]) -> list[dict]:
+    """Какие книги названы в тексте. Sana пишет названия в «ёлочках» — сначала ищем по ним и только целиком,
+    иначе «научно-фантастический роман» в описании ловит книгу с названием «Фантастический роман»."""
+    n = _norm(text)
+    quoted = [_norm(x) for x in re.findall(r"«([^»]+)»", text or "") if x.strip()]
+    if quoted:
+        picked = []
+        for x in quoted:
+            parts = lambda b: [_norm(t) for t in (b.get("title") or "").split("/") if t.strip()]
+            loose = [b for b in books if x in parts(b)] \
+                or [b for b in books if x == _head(b)] \
+                or [b for b in books if len(x) >= 3 and any(t.startswith(x + " ") or x.startswith(t + " ") for t in parts(b))]
+            for b in _pick_same_title(loose, n):
+                if b not in picked:
+                    picked.append(b)
+        return [b for b in books if b in picked]
+    # без кавычек — по вхождению названия
+    full = [b for b in books if _full(b) and _full(b) in n]
+    full = [b for b in full if not any(_full(b) != _full(o) and _full(b) in _full(o) for o in full)]
+    picked = _pick_same_title(full, n)
     heads = {_head(b) for b in picked}
     for b in books:
         h = _head(b)
@@ -220,7 +238,7 @@ def split_answer(answer: str, books: list[dict]) -> dict | None:
     for line in lines:
         hits = find_books(line, [b for b in books if all(p["book"]["id"] != b["id"] for p in picks)])
         if len(hits) > 1:
-            return None  # две книги в одной строке — не делим, покажем как раньше
+            return None  # две книги в одной строке («A и B — обе про…») — не делим, покажем как раньше
         if not hits:
             (pending if picks else intro).append(line)
             continue
