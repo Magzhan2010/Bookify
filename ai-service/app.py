@@ -118,17 +118,19 @@ async def chat(body: ChatIn, request: Request):
     q = body.question.strip()
     wants_books = bool(RECOMMEND.search(q))
 
-    # 1. RAG: база знаний
-    hits = KNOWLEDGE_INDEX.top(q, k=3, min_score=0.8)
+    # 1. RAG: база знаний. Просьба посоветовать книгу — это не вопрос по правилам,
+    #    поэтому для неё берём только очень точные совпадения.
+    hits = KNOWLEDGE_INDEX.top(q, k=3, min_score=4.0 if wants_books else 0.8)
     facts = [KNOWLEDGE[i] for i, _ in hits]
 
-    # 2. RAG: каталог
+    # 2. RAG: каталог. Книги показываем, когда просят совет или явно спрашивают про книгу
     books_all, index = await catalog()
+    ranked = index.top(q, k=4, min_score=1.5) if index else []
     found = []
-    if index:
-        found = [books_all[i] for i, s in index.top(q, k=4, min_score=1.5)]
-    if wants_books and not found:
-        found = await popular(4)
+    if wants_books:
+        found = [books_all[i] for i, _ in ranked] or await popular(4)
+    elif ranked and ranked[0][1] >= 6 and not (hits and hits[0][1] >= 3):
+        found = [books_all[i] for i, s in ranked if s >= 6]
     books = [short_book(b) for b in found]
 
     # 3. Промпт для Llama в браузере
@@ -152,7 +154,9 @@ async def chat(body: ChatIn, request: Request):
     messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": q}]
 
     # Ответ без ИИ: если модель не включена, показываем найденный факт
-    if GREETING.search(q) and not facts:
+    if wants_books and books:
+        fallback = "Вот книги из каталога, которые могут подойти:"
+    elif GREETING.search(q) and not facts:
         fallback = f"Привет! Я {ASSISTANT_NAME}. Спроси про книги, баллы, отзывы или проблему с сайтом."
     elif facts:
         fallback = facts[0]["text"]
