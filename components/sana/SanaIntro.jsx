@@ -62,7 +62,7 @@ function Hero() {
         </motion.div>
         <motion.div style={{ opacity: fade }} className="flex flex-col items-center gap-6">
           <motion.p initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.7, ease: EASE }} className="text-[15px] font-medium" style={{ color: BLUE }}>Представляем</motion.p>
-          <motion.h1 initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65, duration: 0.8, ease: EASE }} className="m-0 text-[88px] sm:text-[140px] leading-[0.9] font-semibold tracking-[-0.045em]">Sana</motion.h1>
+          <motion.h1 initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65, duration: 0.8, ease: EASE }} className="m-0 text-[88px] sm:text-[140px] leading-[0.9] font-semibold tracking-[-0.045em] text-[#14172B]">Sana</motion.h1>
           <motion.p initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85, duration: 0.8, ease: EASE }} className="text-[19px] sm:text-[22px] leading-[1.5] max-w-[620px]" style={{ color: SOFT }}>
             ИИ-помощник библиотеки DLS. «Сана» по-казахски — сознание, разум. Она знает каталог и правила Bookify и отвечает за пару секунд.
           </motion.p>
@@ -176,13 +176,13 @@ const ABILITIES = [
 function Abilities() {
   return (
     <section className="max-w-[1160px] mx-auto px-5 sm:px-8 py-24">
-      <Reveal><h2 className="m-0 mb-12 text-[40px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] max-w-[14em]">Библиотекарь, который не спит</h2></Reveal>
+      <Reveal><h2 className="m-0 mb-12 text-[40px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] max-w-[14em] text-[#14172B]">Библиотекарь, который не спит</h2></Reveal>
       <div className="grid md:grid-cols-3 gap-5">
         {ABILITIES.map(([t, d], i) => (
           <Reveal key={t} delay={i * 0.1}>
             <div className="h-full rounded-[28px] bg-white border border-[#E6E8F0] p-7 flex flex-col gap-3">
               <div className="w-11 h-11 rounded-[14px]" style={{ background: ['linear-gradient(135deg,#3DD6F5,#2B5BFF)', 'linear-gradient(135deg,#2B5BFF,#7B5CFF)', 'linear-gradient(135deg,#7B5CFF,#FF7AD9)'][i] }} />
-              <h3 className="m-0 text-[22px] font-semibold">{t}</h3>
+              <h3 className="m-0 text-[22px] font-semibold text-[#14172B]">{t}</h3>
               <p className="m-0 text-[16px] leading-[1.6]" style={{ color: SOFT }}>{d}</p>
             </div>
           </Reveal>
@@ -205,7 +205,7 @@ function Steps() {
   const fill = useTransform(scrollYProgress, [0, 1], [reduce ? 1 : 0, 1])
   return (
     <section id="how" ref={ref} className="max-w-[1160px] mx-auto px-5 sm:px-8 py-24 scroll-mt-20">
-      <Reveal><h2 className="m-0 mb-12 text-[40px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em]">Как она думает</h2></Reveal>
+      <Reveal><h2 className="m-0 mb-12 text-[40px] sm:text-[56px] leading-[1.05] font-semibold tracking-[-0.03em] text-[#14172B]">Как она думает</h2></Reveal>
       <div className="relative h-[3px] rounded-full bg-[#E1E4EE] mb-8 overflow-hidden">
         <motion.div className="absolute inset-0 origin-left" style={{ scaleX: fill, background: 'linear-gradient(90deg,#3DD6F5,#2B5BFF,#7B5CFF,#FF7AD9)' }} />
       </div>
@@ -234,7 +234,7 @@ function Limits() {
     <section className="max-w-[1160px] mx-auto px-5 sm:px-8 py-16">
       <Reveal>
         <div className="rounded-[32px] bg-white border border-[#E6E8F0] p-8 sm:p-12 flex flex-wrap gap-8">
-          <h2 className="m-0 flex-[1_1_260px] text-[34px] sm:text-[42px] leading-[1.1] font-semibold tracking-[-0.02em]">Честно о границах</h2>
+          <h2 className="m-0 flex-[1_1_260px] text-[34px] sm:text-[42px] leading-[1.1] font-semibold tracking-[-0.02em] text-[#14172B]">Честно о границах</h2>
           <ul className="flex-[2_1_440px] m-0 pl-5 flex flex-col gap-3 text-[17px] leading-[1.55]" style={{ color: SOFT }}>
             <li>Советует только книги, которые есть в библиотеке.</li>
             <li>Не знает твоих паролей и не просит личные данные.</li>
@@ -252,7 +252,7 @@ function Final() {
     <section className="px-5 sm:px-8 pt-24 pb-20 text-center">
       <Reveal className="flex flex-col items-center gap-6">
         <SanaOrb size={96} live glow />
-        <h2 className="m-0 text-[48px] sm:text-[72px] leading-[1] font-semibold tracking-[-0.04em]">Спроси Sana</h2>
+        <h2 className="m-0 text-[48px] sm:text-[72px] leading-[1] font-semibold tracking-[-0.04em] text-[#14172B]">Спроси Sana</h2>
         <p className="m-0 text-[18px] leading-[1.55] max-w-[30em]" style={{ color: SOFT }}>Она уже ждёт в углу твоего кабинета Bookify.</p>
         <Link href="/login" className="h-14 px-8 rounded-full text-[17px] font-semibold text-white inline-flex items-center" style={{ background: BLUE }}>Войти в Bookify</Link>
       </Reveal>
