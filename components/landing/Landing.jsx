@@ -538,7 +538,7 @@ function SanaSplash() {
       <div className="sana-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center gap-6 px-6 text-center" style={{ background: '#F5F6FA', color: '#14172B' }} onClick={() => setGone(true)}>
         <div aria-hidden="true" className="absolute w-[620px] h-[620px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(123,92,255,0.2), rgba(245,246,250,0) 62%)' }} />
         <div className="s-orb relative"><SanaOrb size={170} live glow label="Знак Sana" /></div>
-        <p className="s-up relative text-[15px] font-semibold" style={{ color: '#2B5BFF', animationDelay: '0.55s' }}>Новое в Bookify</p>
+        <p className="s-up relative text-[15px] font-semibold" style={{ color: '#4B24F2', animationDelay: '0.55s' }}>Новое в Bookify</p>
         <p className="s-up relative text-[76px] sm:text-[110px] leading-[0.9] font-semibold tracking-[-0.045em]" style={{ animationDelay: '0.7s' }}>Sana</p>
         <p className="s-up relative text-[18px] sm:text-[20px]" style={{ color: '#4B5070', animationDelay: '0.9s' }}>ИИ-помощник библиотеки DLS</p>
         <button type="button" onClick={() => setGone(true)} className="s-up absolute bottom-8 px-4 py-2 rounded-full text-[14px] font-medium hover:bg-black/[0.05]" style={{ color: '#4B5070', animationDelay: '1.2s' }}>Пропустить</button>
@@ -555,11 +555,11 @@ function SanaSection() {
       <Reveal>
         <div className="rounded-[32px] bg-white overflow-hidden flex flex-wrap items-center gap-10 p-8 sm:p-14" style={{ boxShadow: '0 1px 0 rgba(31,42,92,0.06)' }}>
           <div className="flex-[1_1_420px] min-w-0 flex flex-col gap-5">
-            <span className="self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-semibold" style={{ background: '#EEF1FF', color: '#2B5BFF' }}>Новое в Bookify</span>
+            <span className="self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-semibold" style={{ background: '#EFEBFF', color: '#4B24F2' }}>Новое в Bookify</span>
             <h2 className="text-[40px] sm:text-[56px] leading-[1.02] font-semibold tracking-[-0.03em]">Знакомься, Sana</h2>
             <p className="text-[18px] leading-[1.6] max-w-[30em]" style={{ color: INK_SOFT }}>ИИ-помощник библиотеки. Спроси, что почитать, как получить монеты или почему не пришла книга — Sana ответит за пару секунд и покажет книги из каталога.</p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link href="/sana" className="px-7 py-3.5 rounded-full text-[16px] font-semibold text-white transition-transform hover:-translate-y-0.5" style={{ background: '#2B5BFF' }}>Подробнее о Sana</Link>
+              <Link href="/sana" className="px-7 py-3.5 rounded-full text-[16px] font-semibold text-white transition-transform hover:-translate-y-0.5" style={{ background: '#4B24F2' }}>Подробнее о Sana</Link>
               <Link href="/login" className="px-7 py-3.5 rounded-full text-[16px] font-semibold border transition-colors hover:bg-black/[0.03]" style={{ borderColor: 'rgba(31,42,92,0.15)', color: INK }}>Войти и спросить</Link>
             </div>
           </div>

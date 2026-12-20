@@ -1,5 +1,5 @@
 /**
- * Знак Sana: глянцевая фиолетовая сфера со свечением и двумя глазами. Рта нет.
+ * Знак Sana: глянцевая фиолетовая сфера со свечением и двумя глазами, смотрит прямо. Рта нет.
  * live — внутренний свет медленно «дышит» (для крупных размеров).
  * glow — мягкое свечение вокруг сферы.
  * blink={false} — без моргания (глаза остаются открытыми).
@@ -44,8 +44,8 @@ export default function SanaOrb({ size = 32, live = false, glow = false, blink =
       {/* глаза */}
       <svg viewBox="0 0 200 200" width={size} height={size} className="absolute inset-0" aria-hidden="true">
         <g className={blink ? 'sana-blink' : undefined} style={blink ? { animationDelay: delay } : undefined} fill="#fff">
-          <rect x="24" y="58" width="19" height="42" rx="9.5" transform="rotate(8 33.5 79)" />
-          <rect x="77" y="58" width="19" height="42" rx="9.5" transform="rotate(8 86.5 79)" />
+          <rect x="66" y="64" width="19" height="42" rx="9.5" />
+          <rect x="115" y="64" width="19" height="42" rx="9.5" />
         </g>
       </svg>
     </span>

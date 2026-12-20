@@ -131,7 +131,7 @@ export default function Assistant() {
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-label={open ? `Закрыть чат с ${ASSISTANT_NAME}` : `Спросить ${ASSISTANT_NAME}`}
-        className="fixed z-[1500] right-3 bottom-[calc(140px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 h-14 rounded-full bg-white text-[#14172B] flex items-center gap-2.5 pl-1.5 pr-1.5 lg:pr-5 shadow-[0_12px_32px_rgba(43,91,255,0.25)] border border-[#E6E8F0] transition-transform hover:-translate-y-0.5 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B5BFF]"
+        className="fixed z-[1500] right-3 bottom-[calc(140px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 h-14 rounded-full bg-white text-[#14172B] flex items-center gap-2.5 pl-1.5 pr-1.5 lg:pr-5 shadow-[0_12px_32px_rgba(75,36,242,0.25)] border border-[#E6E8F0] transition-transform hover:-translate-y-0.5 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4B24F2]"
       >
         {open
           ? <span className="w-11 h-11 grid place-items-center"><X size={22} /></span>
@@ -170,7 +170,7 @@ export default function Assistant() {
                       key={item.q}
                       type="button"
                       onClick={() => quick(item)}
-                      className="text-left px-3.5 py-3 rounded-[14px] border border-[#E6E8F0] text-[14px] font-medium hover:border-[#2B5BFF]/40 hover:bg-[#F7F8FC] transition-colors"
+                      className="text-left px-3.5 py-3 rounded-[14px] border border-[#E6E8F0] text-[14px] font-medium hover:border-[#4B24F2]/40 hover:bg-[#F7F8FC] transition-colors"
                     >
                       {item.q}
                     </button>
@@ -194,9 +194,9 @@ export default function Assistant() {
               maxLength={500}
               placeholder="Спроси что угодно о книгах"
               autoComplete="off"
-              className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#F5F6FA] border border-[#E6E8F0] text-[14px] placeholder:text-[#8a8fa8] outline-none focus:border-[#2B5BFF]/50 focus:ring-2 focus:ring-[#2B5BFF]/20"
+              className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#F5F6FA] border border-[#E6E8F0] text-[14px] placeholder:text-[#8a8fa8] outline-none focus:border-[#4B24F2]/50 focus:ring-2 focus:ring-[#4B24F2]/20"
             />
-            <button type="submit" disabled={busy || !input.trim()} aria-label="Отправить" className="w-11 h-11 shrink-0 rounded-full bg-[#2B5BFF] text-white grid place-items-center disabled:opacity-40">
+            <button type="submit" disabled={busy || !input.trim()} aria-label="Отправить" className="w-11 h-11 shrink-0 rounded-full bg-[#4B24F2] text-white grid place-items-center disabled:opacity-40">
               <ArrowRight size={18} />
             </button>
           </form>
@@ -211,7 +211,7 @@ function Bubble({ m }) {
   if (m.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[82%] px-3.5 py-2.5 rounded-[18px] rounded-br-[6px] bg-[#2B5BFF] text-white text-[14px] leading-relaxed whitespace-pre-line">{m.text}</div>
+        <div className="max-w-[82%] px-3.5 py-2.5 rounded-[18px] rounded-br-[6px] bg-[#4B24F2] text-white text-[14px] leading-relaxed whitespace-pre-line">{m.text}</div>
       </div>
     )
   }
@@ -223,7 +223,7 @@ function Bubble({ m }) {
           {m.fromRules && !m.thinking && <span className="block text-[11px] font-semibold text-[#5d6587] mb-1">Из правил Bookify</span>}
           {m.thinking ? <Dots /> : m.text}
           {m.link && (
-            <Link href={m.link.href} className="block mt-1.5 text-[13px] font-semibold text-[#2B5BFF] underline underline-offset-2">{m.link.label}</Link>
+            <Link href={m.link.href} className="block mt-1.5 text-[13px] font-semibold text-[#4B24F2] underline underline-offset-2">{m.link.label}</Link>
           )}
         </div>
       </div>
@@ -249,10 +249,10 @@ const hasAuthor = a => !!a && !/^[\s—–-]*$/.test(a)
 
 // Обложка книги. Если её нет или картинка не загрузилась — аккуратная заглушка в цветах Sana, а не серый прямоугольник
 const COVER_TONES = [
-  ['#2B5BFF', '#7B5CFF'],
-  ['#7B5CFF', '#FF7AD9'],
-  ['#3DD6F5', '#2B5BFF'],
-  ['#FF7AD9', '#7B5CFF']
+  ['#4B24F2', '#7B5CFF'],
+  ['#7B5CFF', '#9D85FF'],
+  ['#B9A8FF', '#4B24F2'],
+  ['#9D85FF', '#7B5CFF']
 ]
 function Cover({ book }) {
   const [broken, setBroken] = useState(false)
@@ -283,7 +283,7 @@ function PicksAnswer({ layout }) {
           <Link
             key={b.id}
             href={b.url}
-            className="group flex gap-3 p-2.5 rounded-[18px] bg-[#F2F3F8] transition-colors hover:bg-[#EAECF5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B5BFF]"
+            className="group flex gap-3 p-2.5 rounded-[18px] bg-[#F2F3F8] transition-colors hover:bg-[#EAECF5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4B24F2]"
           >
             <div className="shrink-0 w-[64px] h-[92px] rounded-[8px] overflow-hidden bg-[#E2E5EF] shadow-[0_4px_10px_rgba(20,24,60,0.14)] transition-transform group-hover:-translate-y-0.5">
               <Cover book={b} />
@@ -295,7 +295,7 @@ function PicksAnswer({ layout }) {
               <div className="mt-2 flex items-center justify-between gap-2">
                 <span className={`text-[11px] font-medium ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</span>
                 {/* вся карточка — ссылка, поэтому «кнопка» здесь — подсказка, куда нажать, а не отдельный элемент */}
-                <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#2B5BFF] shadow-[0_1px_2px_rgba(20,24,60,0.08)] transition-colors group-hover:bg-[#2B5BFF] group-hover:text-white">Посмотреть</span>
+                <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#4B24F2] shadow-[0_1px_2px_rgba(20,24,60,0.08)] transition-colors group-hover:bg-[#4B24F2] group-hover:text-white">Посмотреть</span>
               </div>
             </div>
           </Link>
