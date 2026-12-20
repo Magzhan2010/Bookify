@@ -22,6 +22,20 @@ function Mascot({ size = 30 }) {
   )
 }
 
+// Transformers.js кладёт файлы модели в Cache Storage браузера под этим именем
+const MODEL_FILE = `https://huggingface.co/${LLM_MODEL}/resolve/main/onnx/model_q4f16.onnx`
+
+/** Модель уже лежит в памяти браузера? Тогда второй раз она не скачивается, а читается с диска. */
+async function modelCached() {
+  try {
+    if (!('caches' in window)) return false
+    const cache = await caches.open('transformers-cache')
+    return !!(await cache.match(MODEL_FILE))
+  } catch {
+    return false
+  }
+}
+
 async function hasWebGPU() {
   try {
     if (!navigator.gpu) return false
@@ -49,8 +63,12 @@ export default function Assistant() {
     if (workerRef.current) return workerRef.current
     const w = new Worker('/assistant-worker.js', { type: 'module' })
     w.onmessage = ({ data }) => {
-      if (data.type === 'progress') setAi({ state: 'loading', progress: data.progress, loaded: data.loaded, total: data.total })
-      else if (data.type === 'ready') setAi({ state: 'ready', progress: 1 })
+      if (data.type === 'progress') setAi(a => ({ ...a, state: 'loading', progress: data.progress, loaded: data.loaded, total: data.total }))
+      else if (data.type === 'ready') {
+        setAi(a => ({ ...a, state: 'ready', progress: 1 }))
+        // Проверяем, что браузер сохранил модель; иначе в следующий раз она скачается снова
+        modelCached().then(ok => { if (!ok) setAi(a => ({ ...a, notSaved: true })) })
+      }
       else if (data.type === 'token' || data.type === 'done' || data.type === 'error') {
         const cb = pending.current.get(data.id)
         if (data.type === 'error' && !cb) setAi({ state: 'error', progress: 0, message: data.message })
@@ -66,7 +84,10 @@ export default function Assistant() {
   const enableAi = useCallback(async () => {
     if (!(await hasWebGPU())) { setAi({ state: 'nogpu', progress: 0 }); return }
     try { localStorage.setItem(ENABLED_KEY, '1') } catch {}
-    setAi({ state: 'loading', progress: 0 })
+    const fromCache = await modelCached()
+    // Просим браузер не удалять модель при нехватке места
+    try { await navigator.storage?.persist?.() } catch {}
+    setAi({ state: 'loading', progress: 0, fromCache })
     startWorker().postMessage({ type: 'load', model: LLM_MODEL })
   }, [startWorker])
 
@@ -168,8 +189,8 @@ export default function Assistant() {
             <div className="min-w-0 flex-1">
               <div className="font-semibold leading-tight">{ASSISTANT_NAME}</div>
               <div className="text-[12px] text-white/70 leading-tight">
-                {ai.state === 'ready' ? 'ИИ включён, работает на этом компьютере'
-                  : ai.state === 'loading' ? `Загружаю ИИ… ${Math.round(ai.progress * 100)}%`
+                {ai.state === 'ready' ? (ai.notSaved ? 'ИИ включён, но браузер его не сохранил' : 'ИИ включён, работает на этом компьютере')
+                  : ai.state === 'loading' ? `${ai.fromCache ? 'Включаю ИИ' : 'Скачиваю ИИ'}… ${Math.round(ai.progress * 100)}%`
                   : 'Без ИИ: отвечаю по базе знаний'}
               </div>
             </div>
@@ -295,12 +316,24 @@ function Dots() {
 }
 
 function AiCard({ ai, onEnable }) {
-  if (ai.state === 'ready') return null
+  if (ai.state === 'ready') {
+    if (!ai.notSaved) return null
+    return (
+      <p className="mt-2 p-3 rounded-[16px] bg-[var(--color-bg-soft)] text-[13px] text-[var(--color-text-secondary)]">
+        ИИ работает, но браузер не сохранил модель, поэтому в следующий раз она скачается снова. Обычно причина — режим инкогнито или мало места на диске.
+      </p>
+    )
+  }
   if (ai.state === 'loading') {
     return (
       <div className="mt-2 p-3 rounded-[16px] border border-[var(--color-border)] text-[13px] text-[var(--color-text-secondary)]">
-        <div className="flex items-center gap-2 mb-1"><Cpu size={15} /> Скачиваю ИИ один раз. Пока можно спрашивать — отвечу по базе знаний.</div>
-        {ai.total > 0 && (
+        <div className="flex items-center gap-2 mb-1">
+          <Cpu size={15} className="shrink-0" />
+          {ai.fromCache
+            ? 'Включаю ИИ из памяти компьютера — без интернета, это не скачивание. Обычно 10–30 секунд.'
+            : 'Скачиваю ИИ один раз. Пока можно спрашивать — отвечу по базе знаний.'}
+        </div>
+        {!ai.fromCache && ai.total > 0 && (
           <div className="mb-2 text-[12px] tabular-nums text-[var(--color-text-tertiary)]">
             {Math.round(ai.loaded / 1048576)} из {Math.round(ai.total / 1048576)} МБ. Не закрывай вкладку до конца загрузки.
           </div>
