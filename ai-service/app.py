@@ -154,7 +154,13 @@ async def search_terms(q: str, genres: str) -> str:
     ])
     if not text or text.strip().upper().startswith("НЕТ"):
         return ""
-    return re.sub(r"[\n;]+", ", ", text)[:500]
+    words, seen = [], set()
+    for w in re.split(r"[,\n;]+", text):
+        w = w.strip(" .«»\"'-")
+        if w and w.lower() not in seen and len(w) < 40:
+            seen.add(w.lower())
+            words.append(w)
+    return ", ".join(words[:18])
 
 
 def mentioned(answer: str, books: list[dict]) -> list[dict]:

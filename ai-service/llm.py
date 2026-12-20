@@ -105,26 +105,29 @@ async def generate(messages: list[dict]) -> dict | None:
     return None
 
 
-# Лёгкая модель для служебных задач (например, превратить просьбу в слова для поиска).
-# У каждой модели Groq свой дневной лимит, поэтому служебные запросы не тратят лимит основной.
+# Служебные задачи (превратить просьбу в слова для поиска) решает та же сильная модель:
+# маленькая gpt-oss-20b путается и зацикливается. Она — запасной вариант, у неё свой дневной лимит.
 GROQ_LIGHT_MODEL = os.environ.get("GROQ_LIGHT_MODEL", "openai/gpt-oss-20b")
 
 
-async def quick(messages: list[dict], max_tokens: int = 300) -> str | None:
+async def quick(messages: list[dict], max_tokens: int = 400) -> str | None:
     groq_key = os.environ.get("GROQ_API_KEY")
     if not groq_key:
         return None
     url = "https://api.groq.com/openai/v1/chat/completions"
     async with httpx.AsyncClient(timeout=10) as client:
         try:
-            return await _openai_style(client, url, groq_key, GROQ_LIGHT_MODEL, messages, max_tokens=max_tokens)
-        except Exception as e:
-            print("[quick]", GROQ_LIGHT_MODEL, repr(e))
-        try:
-            model = await _pick_groq_model(client, groq_key)
-            return await _openai_style(client, url, groq_key, model, messages, max_tokens=max_tokens)
+            models = [await _pick_groq_model(client, groq_key)]
         except Exception as e:
             print("[quick]", repr(e))
+            models = []
+        if GROQ_LIGHT_MODEL not in models:
+            models.append(GROQ_LIGHT_MODEL)
+        for model in models:
+            try:
+                return await _openai_style(client, url, groq_key, model, messages, max_tokens=max_tokens)
+            except Exception as e:
+                print("[quick]", model, repr(e))
     return None
 
 
