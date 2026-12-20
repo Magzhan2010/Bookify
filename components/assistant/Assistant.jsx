@@ -292,7 +292,11 @@ function PicksAnswer({ layout }) {
               <div className="text-[14px] font-semibold leading-snug text-[#14172B] line-clamp-2">{b.title}</div>
               {hasAuthor(b.author) && <div className="mt-0.5 text-[12px] text-[#5d6587] truncate">{b.author}</div>}
               {note && <p className="mt-1.5 text-[13px] leading-snug text-[#2a2f4a]">{note}</p>}
-              <div className={`mt-1.5 text-[11px] font-medium ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className={`text-[11px] font-medium ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</span>
+                {/* вся карточка — ссылка, поэтому «кнопка» здесь — подсказка, куда нажать, а не отдельный элемент */}
+                <span className="shrink-0 rounded-full bg-white px-3 py-1 text-[12px] font-semibold text-[#2B5BFF] shadow-[0_1px_2px_rgba(20,24,60,0.08)] transition-colors group-hover:bg-[#2B5BFF] group-hover:text-white">Посмотреть</span>
+              </div>
             </div>
           </Link>
         ))}
