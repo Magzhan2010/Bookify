@@ -22,6 +22,10 @@ GROQ_PREFER = [
     "meta-llama/llama-4-scout-17b-16e-instruct",
     "llama-3.3-70b-versatile",
     "llama-3.1-8b-instant",
+    # Llama нет — берём самую сильную открытую модель из доступных
+    "openai/gpt-oss-120b",
+    "qwen/qwen3-32b",
+    "openai/gpt-oss-20b",
 ]
 _groq_model = {"id": None}
 
@@ -41,7 +45,7 @@ async def _pick_groq_model(client, key):
         or (chat[0] if chat else None)
     if not pick:
         raise RuntimeError("у аккаунта Groq нет подходящих моделей")
-    print("[groq] модель:", pick)
+    print("[groq] доступно:", ", ".join(chat), "| выбрана:", pick)
     _groq_model["id"] = pick
     return pick
 OPENROUTER_MODELS = [m.strip() for m in os.environ.get(
@@ -50,11 +54,22 @@ OPENROUTER_MODELS = [m.strip() for m in os.environ.get(
 ).split(",") if m.strip()]
 
 
+def _body(model, messages):
+    body = {"model": model, "messages": messages, "max_tokens": 900, "temperature": 0.4}
+    m = model.lower()
+    # «Думающие» модели тратят токены на рассуждения — просим думать коротко, чтобы ответ не обрезался
+    if "gpt-oss" in m:
+        body["reasoning_effort"] = "low"
+    elif "qwen3" in m:
+        body["reasoning_effort"] = "none"
+    return body
+
+
 async def _openai_style(client, url, key, model, messages, extra_headers=None):
     r = await client.post(
         url,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", **(extra_headers or {})},
-        json={"model": model, "messages": messages, "max_tokens": 300, "temperature": 0.4},
+        json=_body(model, messages),
     )
     if r.status_code != 200:
         raise RuntimeError(f"{r.status_code} {r.text[:200]}")
