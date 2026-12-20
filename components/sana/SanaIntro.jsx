@@ -13,14 +13,16 @@ const EASE = [0.2, 0.8, 0.2, 1]
 
 /** Страница-релиз «Представляем Sana»: появляется и собирается при прокрутке. */
 export default function SanaIntro() {
-  const [books, setBooks] = useState([])
+  const [demo, setDemo] = useState({ books: [], space: false })
 
+  // Настоящие книги из каталога: про космос, а если их нет — самые популярные (и вопрос меняется под них)
   useEffect(() => {
     const load = async () => {
       try {
-        let r = await fetch('/api/books?q=' + encodeURIComponent('космос') + '&limit=3').then(x => x.json())
-        if (!Array.isArray(r) || r.length < 3) r = await fetch('/api/books?limit=3').then(x => x.json())
-        setBooks(Array.isArray(r) ? r.slice(0, 3) : [])
+        const space = await fetch('/api/books?q=' + encodeURIComponent('космос') + '&limit=3').then(x => x.json())
+        if (Array.isArray(space) && space.length) return setDemo({ books: space.slice(0, 3), space: true })
+        const top = await fetch('/api/books?limit=3').then(x => x.json())
+        setDemo({ books: Array.isArray(top) ? top.slice(0, 3) : [], space: false })
       } catch {}
     }
     load()
@@ -36,7 +38,7 @@ export default function SanaIntro() {
       </header>
       <Hero />
       <Statement />
-      <Demo books={books} />
+      <Demo books={demo.books} space={demo.space} />
       <Abilities />
       <Steps />
       <Limits />
@@ -99,7 +101,7 @@ function Word({ progress, range, reduce, children }) {
   return <motion.span style={{ opacity: reduce ? 1 : opacity }}>{children} </motion.span>
 }
 
-function Demo({ books }) {
+function Demo({ books, space }) {
   const ref = useRef(null)
   const reduce = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end end'] })
@@ -120,12 +122,16 @@ function Demo({ books }) {
             </div>
           </div>
           <motion.div style={{ ...m1, background: BLUE }} className="self-end max-w-[80%] px-4 py-3 rounded-[20px] rounded-br-[6px] text-white text-[17px]">
-            Хочу что-нибудь про космос, но не слишком сложное
+            {space ? 'Хочу что-нибудь про космос, но не слишком сложное' : 'Посоветуй, что сейчас читают в школе'}
           </motion.div>
           <motion.div style={m2} className="flex items-end gap-2.5">
             <SanaOrb size={30} />
             <div className="max-w-[85%] px-4 py-3 rounded-[20px] rounded-bl-[6px] bg-[#F2F3F8] text-[17px] leading-[1.55]">
-              {first ? <>Начни с «{first}» — она есть в каталоге. Ещё пара вариантов ниже, возьми ту, что свободна.</> : <>Вот что есть в каталоге про космос — возьми ту книгу, что свободна.</>}
+              {first
+                ? (space
+                  ? <>Начни с «{first}» — она есть в каталоге. Ещё варианты ниже, возьми ту, что свободна.</>
+                  : <>Сейчас чаще всего берут «{first}». Ниже ещё две популярные книги — выбирай ту, что свободна.</>)
+                : <>Вот что есть в каталоге — возьми ту книгу, что свободна.</>}
             </div>
           </motion.div>
           <motion.div style={m3} className="flex gap-3 pl-10">
