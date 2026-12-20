@@ -465,3 +465,13 @@ html:not(.dark) .cabinet-paper {
 @keyframes sana-spin { to { transform: rotate(360deg) } }
 .sana-spin { animation: sana-spin 14s linear infinite }
 @media (prefers-reduced-motion: reduce) { .sana-spin { animation: none } }
+
+/* Заставка «Представляем Sana» на главной (3 с, один раз) */
+@keyframes sana-splash-orb { from { transform: scale(.3) rotate(-120deg); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes sana-splash-up { from { transform: translateY(18px); opacity: 0 } }
+@keyframes sana-splash-out { to { opacity: 0; visibility: hidden } }
+.sana-splash { animation: sana-splash-out .7s ease 2.6s forwards }
+.sana-splash .s-orb { animation: sana-splash-orb 1.1s cubic-bezier(.2,.8,.2,1) both }
+.sana-splash .s-up { animation: sana-splash-up .7s cubic-bezier(.2,.8,.2,1) both }
+html[data-sana-intro="seen"] .sana-splash { display: none }
+@media (prefers-reduced-motion: reduce) { .sana-splash { display: none } }

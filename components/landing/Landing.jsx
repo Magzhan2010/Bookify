@@ -23,9 +23,11 @@ const serif = { fontFamily: 'var(--font-literata), Georgia, serif' }
 export default function Landing({ books = [], wall = [], feed = [], fontClass = '' }) {
   return (
     <div className={`${fontClass} landing-paper`} style={{ background: PAPER, color: INK, fontFamily: 'var(--font-onest), system-ui, sans-serif' }}>
+      <SanaSplash />
       <Header />
       <main className="overflow-x-clip">
         <Hero books={books.slice(0, 11)} />
+        <SanaSection />
         <TextReveal />
         <LiveFeed initial={feed} />
         <CoverWall books={wall.length >= 6 ? wall : books} />
@@ -33,7 +35,6 @@ export default function Landing({ books = [], wall = [], feed = [], fontClass = 
         <StackSteps books={books.slice(3)} photo={LANDING_PHOTOS.find(p => p.step === 'issue')} />
         <Photos photos={LANDING_PHOTOS} />
         <Beyond books={books} />
-        <SanaSection />
         <FinalCta />
         <SchoolFooter />
       </main>
@@ -51,7 +52,7 @@ function Header() {
           <span className="text-[21px] font-semibold" style={serif}>Bookify</span>
         </Link>
         <nav className="hidden md:flex items-center gap-1 text-[15px]" aria-label="Разделы главной">
-          {[['#live', 'Сейчас читают'], ['#story', 'История'], ['#steps', 'Как это работает'], ['#beyond', 'Больше, чем чтение']].map(([href, label]) => (
+          {[['#sana', 'Sana'], ['#live', 'Сейчас читают'], ['#story', 'История'], ['#steps', 'Как это работает'], ['#beyond', 'Больше, чем чтение']].map(([href, label]) => (
             <a key={href} href={href} className="px-3 py-2 rounded-full hover:bg-[#1f2a5c]/[0.06] transition-colors">{label}</a>
           ))}
         </nav>
@@ -91,6 +92,13 @@ function Hero({ books }) {
     >
       <div className="max-w-[1280px] mx-auto px-5 sm:px-10 lg:px-12 pt-12 sm:pt-16 grid lg:grid-cols-[1.05fr_1fr] gap-10 lg:gap-12 items-center">
         <motion.div initial="hidden" animate="show" variants={{ show: { transition: { staggerChildren: 0.1 } } }} className="flex flex-col gap-6 sm:gap-7">
+          <motion.div variants={fadeUp}>
+            <Link href="/sana" className="inline-flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full bg-white/80 hover:bg-white transition-colors text-[14px] font-medium" style={{ color: INK, boxShadow: '0 1px 0 rgba(31,42,92,0.08)' }}>
+              <SanaOrb size={26} />
+              <span><b className="font-semibold">Новое:</b> Sana — ИИ-помощник библиотеки</span>
+              <span aria-hidden="true">→</span>
+            </Link>
+          </motion.div>
           <motion.h1 variants={fadeUp} className="text-[40px] sm:text-[56px] lg:text-[64px] leading-[1.04] tracking-[-0.02em] font-medium" style={{ ...serif, color: INK }}>
             Библиотека, которая превращает чтение в&nbsp;навык
           </motion.h1>
@@ -503,10 +511,47 @@ function CoinFan() {
 }
 
 /* ------------------------------------------------------------------ */
+/**
+ * Заставка «Представляем Sana» на 3 секунды при первом заходе на главную.
+ * Анимация на чистом CSS (globals.css, .sana-splash) — играет сразу, ещё до загрузки скриптов.
+ * Скрипт до заставки прячет её тем, кто уже видел, и тем, кто выключил анимации в системе.
+ */
+const SPLASH_KEY = 'bookify.sanaIntro'
+
+function SanaSplash() {
+  const [gone, setGone] = useState(false)
+
+  useEffect(() => {
+    let seen = document.documentElement.dataset.sanaIntro === 'seen'
+    try { seen = seen || !!localStorage.getItem(SPLASH_KEY); localStorage.setItem(SPLASH_KEY, '1') } catch {}
+    if (seen) { setGone(true); return }
+    const t = setTimeout(() => setGone(true), 3400)
+    const onKey = e => { if (e.key === 'Escape') setGone(true) }
+    window.addEventListener('keydown', onKey)
+    return () => { clearTimeout(t); window.removeEventListener('keydown', onKey) }
+  }, [])
+
+  if (gone) return null
+  return (
+    <>
+      <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('" + SPLASH_KEY + "'))document.documentElement.dataset.sanaIntro='seen'}catch(e){}" }} />
+      <div className="sana-splash fixed inset-0 z-[3000] flex flex-col items-center justify-center gap-6 px-6 text-center" style={{ background: '#F5F6FA', color: '#14172B' }} onClick={() => setGone(true)}>
+        <div aria-hidden="true" className="absolute w-[620px] h-[620px] rounded-full" style={{ background: 'radial-gradient(circle, rgba(123,92,255,0.2), rgba(245,246,250,0) 62%)' }} />
+        <div className="s-orb relative"><SanaOrb size={170} live glow label="Знак Sana" /></div>
+        <p className="s-up relative text-[15px] font-semibold" style={{ color: '#2B5BFF', animationDelay: '0.55s' }}>Новое в Bookify</p>
+        <p className="s-up relative text-[76px] sm:text-[110px] leading-[0.9] font-semibold tracking-[-0.045em]" style={{ animationDelay: '0.7s' }}>Sana</p>
+        <p className="s-up relative text-[18px] sm:text-[20px]" style={{ color: '#4B5070', animationDelay: '0.9s' }}>ИИ-помощник библиотеки DLS</p>
+        <button type="button" onClick={() => setGone(true)} className="s-up absolute bottom-8 px-4 py-2 rounded-full text-[14px] font-medium hover:bg-black/[0.05]" style={{ color: '#4B5070', animationDelay: '1.2s' }}>Пропустить</button>
+      </div>
+    </>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /** Анонс ИИ-помощника Sana, подробности — на /sana */
 function SanaSection() {
   return (
-    <section id="sana" className="max-w-[1280px] mx-auto px-5 sm:px-10 lg:px-12 pt-28 sm:pt-32 scroll-mt-20">
+    <section id="sana" className="max-w-[1280px] mx-auto px-5 sm:px-10 lg:px-12 pt-16 sm:pt-20 scroll-mt-20">
       <Reveal>
         <div className="rounded-[32px] bg-white overflow-hidden flex flex-wrap items-center gap-10 p-8 sm:p-14" style={{ boxShadow: '0 1px 0 rgba(31,42,92,0.06)' }}>
           <div className="flex-[1_1_420px] min-w-0 flex flex-col gap-5">
