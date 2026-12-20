@@ -460,3 +460,8 @@ html:not(.dark) .cabinet-paper {
 @keyframes stampIn { 0% { transform: rotate(-6deg) scale(1.5); opacity: 0 } 100% { transform: rotate(-6deg) scale(1); opacity: 1 } }
 .stamp-in { animation: stampIn .45s cubic-bezier(.3,1.5,.5,1) both }
 @media (prefers-reduced-motion: reduce) { .coin-fly { animation: none; opacity: 0 } .stamp-in { animation: none } }
+
+/* Sana — стеклянная сфера ИИ-помощника */
+@keyframes sana-spin { to { transform: rotate(360deg) } }
+.sana-spin { animation: sana-spin 14s linear infinite }
+@media (prefers-reduced-motion: reduce) { .sana-spin { animation: none } }

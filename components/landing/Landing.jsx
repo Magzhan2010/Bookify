@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { TextReveal, StackSteps, CoverWall, Photos } from './Scroll'
 import { LANDING_PHOTOS } from '../../lib/landingPhotos'
+import SanaOrb from '../sana/SanaOrb'
 
 /* Палитра «бумага»: светлый фон, тёмно-синие чернила, фирменные синий и золотой */
 const PAPER = '#F2EFE7'
@@ -32,6 +33,7 @@ export default function Landing({ books = [], wall = [], feed = [], fontClass = 
         <StackSteps books={books.slice(3)} photo={LANDING_PHOTOS.find(p => p.step === 'issue')} />
         <Photos photos={LANDING_PHOTOS} />
         <Beyond books={books} />
+        <SanaSection />
         <FinalCta />
         <SchoolFooter />
       </main>
@@ -497,6 +499,34 @@ function CoinFan() {
           transition={{ delay: 0.15 + i * 0.1, type: 'spring', stiffness: 220, damping: 18 }} />
       ))}
     </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/** Анонс ИИ-помощника Sana, подробности — на /sana */
+function SanaSection() {
+  return (
+    <section id="sana" className="max-w-[1280px] mx-auto px-5 sm:px-10 lg:px-12 pt-28 sm:pt-32 scroll-mt-20">
+      <Reveal>
+        <div className="rounded-[32px] bg-white overflow-hidden flex flex-wrap items-center gap-10 p-8 sm:p-14" style={{ boxShadow: '0 1px 0 rgba(31,42,92,0.06)' }}>
+          <div className="flex-[1_1_420px] min-w-0 flex flex-col gap-5">
+            <span className="self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-semibold" style={{ background: '#EEF1FF', color: '#2B5BFF' }}>Новое в Bookify</span>
+            <h2 className="text-[40px] sm:text-[56px] leading-[1.02] font-semibold tracking-[-0.03em]">Знакомься, Sana</h2>
+            <p className="text-[18px] leading-[1.6] max-w-[30em]" style={{ color: INK_SOFT }}>ИИ-помощник библиотеки. Спроси, что почитать, как получить монеты или почему не пришла книга — Sana ответит за пару секунд и покажет книги из каталога.</p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link href="/sana" className="px-7 py-3.5 rounded-full text-[16px] font-semibold text-white transition-transform hover:-translate-y-0.5" style={{ background: '#2B5BFF' }}>Подробнее о Sana</Link>
+              <Link href="/login" className="px-7 py-3.5 rounded-full text-[16px] font-semibold border transition-colors hover:bg-black/[0.03]" style={{ borderColor: 'rgba(31,42,92,0.15)', color: INK }}>Войти и спросить</Link>
+            </div>
+          </div>
+          <div className="flex-[1_1_320px] flex justify-center py-6">
+            <div className="relative">
+              <div aria-hidden="true" className="absolute -inset-16 rounded-full" style={{ background: 'radial-gradient(circle, rgba(123,92,255,0.18), rgba(255,255,255,0) 65%)' }} />
+              <SanaOrb size={220} live glow label="Знак Sana" />
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
   )
 }
 

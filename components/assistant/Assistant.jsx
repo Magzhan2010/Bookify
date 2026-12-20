@@ -2,23 +2,9 @@
 
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { X, Send } from 'lucide-react'
+import { X, ArrowRight } from 'lucide-react'
+import SanaOrb from '../sana/SanaOrb'
 import { ASSISTANT_NAME, AI_URL, QUICK } from '../../lib/assistant'
-
-/** Персонаж: открытая книга с глазами. Своя картинка, не чужой бренд. */
-function Mascot({ size = 30 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M6 13c6-2.5 12-2.5 18 1v24c-6-3.5-12-3.5-18-1z" fill="#fff" />
-      <path d="M42 13c-6-2.5-12-2.5-18 1v24c6-3.5 12-3.5 18-1z" fill="#E3ECFB" />
-      <circle cx="16" cy="22" r="3.2" fill="#1f2a5c" />
-      <circle cx="32" cy="22" r="3.2" fill="#1f2a5c" />
-      <circle cx="17" cy="21" r="1" fill="#fff" />
-      <circle cx="33" cy="21" r="1" fill="#fff" />
-      <path d="M20 29c2.4 2 5.6 2 8 0" stroke="#1f2a5c" strokeWidth="2" fill="none" strokeLinecap="round" />
-    </svg>
-  )
-}
 
 // Раньше модель работала в браузере и занимала ≈1,2 ГБ на диске. Теперь она в облаке — освобождаем место.
 function cleanupBrowserModel() {
@@ -35,7 +21,7 @@ function clientId() {
   try {
     let id = localStorage.getItem('bookify.ai.client')
     if (!id) {
-      id = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36))
+      id = crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36)
       localStorage.setItem('bookify.ai.client', id)
     }
     return id
@@ -44,17 +30,27 @@ function clientId() {
   }
 }
 
+const HINT_KEY = 'bookify.sana.hintSeen'
+
 export default function Assistant() {
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState([
-    { role: 'assistant', text: `Привет! Я ${ASSISTANT_NAME}. Выбери вопрос ниже или напиши свой — про книги, баллы или проблему с сайтом.` }
-  ])
+  const [hint, setHint] = useState(false)
+  const [messages, setMessages] = useState([])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
+  const [offline, setOffline] = useState(false)
   const listRef = useRef(null)
   const inputRef = useRef(null)
 
-  useEffect(() => { cleanupBrowserModel() }, [])
+  useEffect(() => {
+    cleanupBrowserModel()
+    try { if (!localStorage.getItem(HINT_KEY)) setHint(true) } catch {}
+  }, [])
+
+  const closeHint = () => {
+    setHint(false)
+    try { localStorage.setItem(HINT_KEY, '1') } catch {}
+  }
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
@@ -62,6 +58,7 @@ export default function Assistant() {
 
   useEffect(() => {
     if (!open) return
+    closeHint()
     const onKey = e => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', onKey)
     setTimeout(() => inputRef.current?.focus(), 50)
@@ -89,14 +86,16 @@ export default function Assistant() {
         body: JSON.stringify({ question: q, history, client_id: clientId() })
       })
       if (r.status === 429) throw new Error('Слишком много вопросов подряд. Подожди минуту.')
-      if (!r.ok) throw new Error('Помощник сейчас недоступен. Попробуй позже или спроси библиотекаря.')
+      if (!r.ok) throw new Error('Sana сейчас недоступна. Попробуй позже или спроси библиотекаря.')
       const data = await r.json()
+      setOffline(!data.answer)
       patchLast({
         text: data.answer || data.fallback,
         books: data.books,
         thinking: false,
         fromAi: !!data.answer,
-        note: !data.answer && data.limit_reached ? 'Лимит вопросов к ИИ на сегодня закончился — отвечаю по базе знаний.' : null
+        fromRules: !data.answer && (data.sources || []).length > 0,
+        note: !data.answer && data.limit_reached ? 'Лимит вопросов к ИИ на сегодня закончился — отвечаю готовыми фактами из правил.' : null
       })
     } catch (e) {
       patchLast({ text: e.message || 'Не получилось ответить. Попробуй ещё раз.', thinking: false, error: true })
@@ -111,63 +110,76 @@ export default function Assistant() {
     push({ role: 'assistant', text: item.a, link: item.link })
   }
 
-  const showQuick = messages.length <= 1
-
   return (
     <>
+      {hint && !open && (
+        <div className="fixed z-[1500] right-3 lg:right-6 bottom-[calc(206px+env(safe-area-inset-bottom))] lg:bottom-[92px] max-w-[230px] rounded-[16px] rounded-br-[4px] bg-white px-3.5 py-3 pr-8 text-[13px] leading-snug text-[#14172B] shadow-[0_10px_30px_rgba(20,24,60,0.16)]">
+          <b className="font-semibold">Не знаешь, что почитать?</b> Спроси {ASSISTANT_NAME} — подберу книгу из каталога.
+          <button type="button" onClick={closeHint} aria-label="Скрыть подсказку" className="absolute top-1.5 right-1.5 w-6 h-6 grid place-items-center rounded-full text-[#7a809c] hover:bg-[#F2F3F8]">
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
       <button
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
         aria-label={open ? `Закрыть чат с ${ASSISTANT_NAME}` : `Спросить ${ASSISTANT_NAME}`}
-        title={`Спросить ${ASSISTANT_NAME}`}
-        className="fixed z-[1500] right-3 bottom-[calc(140px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 w-14 h-14 rounded-full bg-[#1f2a5c] text-white grid place-items-center shadow-[0_10px_30px_rgba(31,42,92,0.35)] transition-transform hover:scale-105 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a56db]"
+        className="fixed z-[1500] right-3 bottom-[calc(140px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-6 h-14 rounded-full bg-white text-[#14172B] flex items-center gap-2.5 pl-1.5 pr-1.5 lg:pr-5 shadow-[0_12px_32px_rgba(43,91,255,0.25)] border border-[#E6E8F0] transition-transform hover:-translate-y-0.5 active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B5BFF]"
       >
-        {open ? <X size={22} /> : <Mascot />}
+        {open
+          ? <span className="w-11 h-11 grid place-items-center"><X size={22} /></span>
+          : <SanaOrb size={44} />}
+        <span className="hidden lg:inline text-[15px] font-semibold">{open ? 'Закрыть' : `Спросить ${ASSISTANT_NAME}`}</span>
       </button>
 
       {open && (
         <section
           role="dialog"
           aria-label={`Чат с ${ASSISTANT_NAME}`}
-          className="fixed z-[1500] right-3 left-3 sm:left-auto bottom-[calc(206px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-24 sm:w-[370px] h-[min(560px,calc(100dvh-240px))] lg:h-[min(580px,calc(100dvh-140px))] flex flex-col rounded-[22px] overflow-hidden bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-[0_24px_60px_rgba(31,42,92,0.22)]"
+          className="fixed z-[1500] right-3 left-3 sm:left-auto bottom-[calc(206px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-24 sm:w-[380px] h-[min(600px,calc(100dvh-240px))] lg:h-[min(620px,calc(100dvh-130px))] flex flex-col rounded-[26px] overflow-hidden bg-white text-[#14172B] shadow-[0_24px_70px_rgba(20,24,60,0.22)] border border-[#E6E8F0]"
         >
-          <header className="flex items-center gap-3 px-4 py-3 bg-[#1f2a5c] text-white">
-            <span className="w-10 h-10 rounded-full bg-white/10 grid place-items-center"><Mascot size={30} /></span>
+          <header className="flex items-center gap-3 px-4 py-3.5 border-b border-[#EEF0F6]">
+            <SanaOrb size={40} />
             <div className="min-w-0 flex-1">
-              <div className="font-semibold leading-tight">{ASSISTANT_NAME}</div>
-              <div className="text-[12px] text-white/70 leading-tight">ИИ-помощник библиотеки</div>
+              <div className="text-[17px] font-semibold leading-tight">{ASSISTANT_NAME}</div>
+              <div className={`text-[12px] leading-tight flex items-center gap-1.5 ${offline ? 'text-[#9a6a12]' : 'text-[#3d7a4c]'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${offline ? 'bg-[#d29a2c]' : 'bg-[#3f9a52]'}`} />
+                {offline ? 'Отвечаю по базе знаний' : 'ИИ-помощник Bookify'}
+              </div>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Закрыть" className="w-8 h-8 grid place-items-center rounded-full hover:bg-white/10">
-              <X size={18} />
+            <button type="button" onClick={() => setOpen(false)} aria-label="Закрыть" className="w-9 h-9 grid place-items-center rounded-full bg-[#F2F3F8] hover:bg-[#E8EAF2]">
+              <X size={17} />
             </button>
           </header>
 
-          <div ref={listRef} className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5" aria-live="polite">
-            {messages.map((m, i) => (
-              <Bubble key={i} m={m} />
-            ))}
-
-            {showQuick && (
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {QUICK.map(item => (
-                  <button
-                    key={item.q}
-                    type="button"
-                    onClick={() => quick(item)}
-                    className="px-3 py-1.5 rounded-full text-[13px] border border-[var(--color-border)] text-[var(--color-text-primary)] hover:bg-[var(--color-bg-soft)] transition-colors"
-                  >
-                    {item.q}
-                  </button>
-                ))}
+          <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-3" aria-live="polite">
+            {messages.length === 0 && (
+              <div className="space-y-3">
+                <p className="text-[22px] leading-[1.25] font-semibold tracking-[-0.01em]">Привет! Я {ASSISTANT_NAME}. Помогу найти книгу и разобраться с сайтом.</p>
+                <p className="text-[13px] text-[#5d6587]">С чего начнём?</p>
+                <div className="flex flex-col gap-2">
+                  {QUICK.map(item => (
+                    <button
+                      key={item.q}
+                      type="button"
+                      onClick={() => quick(item)}
+                      className="text-left px-3.5 py-3 rounded-[14px] border border-[#E6E8F0] text-[14px] font-medium hover:border-[#2B5BFF]/40 hover:bg-[#F7F8FC] transition-colors"
+                    >
+                      {item.q}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
+            {messages.map((m, i) => <Bubble key={i} m={m} />)}
           </div>
 
-          <form
-            onSubmit={e => { e.preventDefault(); ask(input) }}
-            className="flex items-center gap-2 p-2.5 border-t border-[var(--color-border)]"
-          >
+          {messages.some(m => m.fromAi) && (
+            <p className="px-4 pb-1 text-[11px] text-[#8a8fa8]">Ответ пишет ИИ и может ошибаться.</p>
+          )}
+          <form onSubmit={e => { e.preventDefault(); ask(input) }} className="flex items-center gap-2 p-3 border-t border-[#EEF0F6]">
             <label htmlFor="assistant-input" className="sr-only">Вопрос</label>
             <input
               id="assistant-input"
@@ -175,17 +187,12 @@ export default function Assistant() {
               value={input}
               onChange={e => setInput(e.target.value)}
               maxLength={500}
-              placeholder="Напиши вопрос"
+              placeholder="Спроси что угодно о книгах"
               autoComplete="off"
-              className="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-[var(--color-bg-soft)] text-[14px] text-[var(--color-text-primary)] placeholder:text-[var(--color-text-tertiary)] outline-none focus:ring-2 focus:ring-[#1a56db]/40"
+              className="flex-1 min-w-0 h-11 px-4 rounded-full bg-[#F5F6FA] border border-[#E6E8F0] text-[14px] placeholder:text-[#8a8fa8] outline-none focus:border-[#2B5BFF]/50 focus:ring-2 focus:ring-[#2B5BFF]/20"
             />
-            <button
-              type="submit"
-              disabled={busy || !input.trim()}
-              aria-label="Отправить"
-              className="w-10 h-10 shrink-0 rounded-full bg-[#1a56db] text-white grid place-items-center disabled:opacity-40"
-            >
-              <Send size={17} />
+            <button type="submit" disabled={busy || !input.trim()} aria-label="Отправить" className="w-11 h-11 shrink-0 rounded-full bg-[#2B5BFF] text-white grid place-items-center disabled:opacity-40">
+              <ArrowRight size={18} />
             </button>
           </form>
         </section>
@@ -195,50 +202,42 @@ export default function Assistant() {
 }
 
 function Bubble({ m }) {
-  const mine = m.role === 'user'
+  if (m.role === 'user') {
+    return (
+      <div className="flex justify-end">
+        <div className="max-w-[82%] px-3.5 py-2.5 rounded-[18px] rounded-br-[6px] bg-[#2B5BFF] text-white text-[14px] leading-relaxed whitespace-pre-line">{m.text}</div>
+      </div>
+    )
+  }
   return (
-    <div className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[88%] ${mine ? '' : 'space-y-2'}`}>
-        <div
-          className={`px-3.5 py-2 rounded-[18px] text-[14px] leading-relaxed whitespace-pre-line ${
-            mine
-              ? 'bg-[#1a56db] text-white rounded-br-[6px]'
-              : m.error
-                ? 'bg-[var(--color-bg-soft)] text-[var(--color-danger)] rounded-bl-[6px]'
-                : 'bg-[var(--color-bg-soft)] text-[var(--color-text-primary)] rounded-bl-[6px]'
-          }`}
-        >
+    <div className="space-y-2">
+      <div className="flex items-end gap-2">
+        <SanaOrb size={26} />
+        <div className={`max-w-[85%] px-3.5 py-2.5 rounded-[18px] rounded-bl-[6px] bg-[#F2F3F8] text-[14px] leading-relaxed whitespace-pre-line ${m.error ? 'text-[var(--color-danger)]' : 'text-[#14172B]'}`}>
+          {m.fromRules && !m.thinking && <span className="block text-[11px] font-semibold text-[#5d6587] mb-1">Из правил Bookify</span>}
           {m.thinking ? <Dots /> : m.text}
-          {m.note && <span className="block mt-1.5 text-[12px] text-[var(--color-text-tertiary)]">{m.note}</span>}
           {m.link && (
-            <Link href={m.link.href} className="block mt-1.5 text-[13px] font-medium text-[#1a56db] underline underline-offset-2">
-              {m.link.label}
-            </Link>
+            <Link href={m.link.href} className="block mt-1.5 text-[13px] font-semibold text-[#2B5BFF] underline underline-offset-2">{m.link.label}</Link>
           )}
         </div>
-        {!mine && m.books?.length > 0 && !m.thinking && (
-          <div className="space-y-1.5">
-            {m.books.map(b => (
-              <Link
-                key={b.id}
-                href={b.url}
-                className="flex items-center gap-2.5 p-2 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-bg-card)] hover:bg-[var(--color-bg-soft)] transition-colors"
-              >
+      </div>
+      {m.note && <p className="ml-[34px] px-3 py-2.5 rounded-[12px] bg-[#FBF3E2] text-[12px] leading-snug text-[#6b4d10]">{m.note}</p>}
+      {m.books?.length > 0 && !m.thinking && (
+        <div className="ml-[34px] flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+          {m.books.map(b => (
+            <Link key={b.id} href={b.url} className="shrink-0 w-[96px] group">
+              <div className="h-[136px] rounded-[8px] overflow-hidden bg-[#E8EAF2] shadow-[0_6px_14px_rgba(20,24,60,0.16)] transition-transform group-hover:-translate-y-0.5">
                 {b.cover_url
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={b.cover_url} alt="" className="w-9 h-12 rounded-[4px] object-cover shrink-0 bg-[var(--color-bg-soft)]" loading="lazy" />
-                  : <span className="w-9 h-12 rounded-[4px] shrink-0 bg-[#1f2a5c]" />}
-                <span className="min-w-0">
-                  <span className="block text-[13px] font-medium text-[var(--color-text-primary)] truncate">{b.title}</span>
-                  <span className="block text-[12px] text-[var(--color-text-tertiary)] truncate">
-                    {b.author}{b.available ? '' : ', сейчас всё на руках'}
-                  </span>
-                </span>
-              </Link>
-            ))}
-          </div>
-        )}
-      </div>
+                  ? <img src={b.cover_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                  : <div className="w-full h-full p-2 flex items-end text-[11px] font-semibold text-[#14172B]">{b.title}</div>}
+              </div>
+              <div className="mt-1.5 text-[12px] font-semibold leading-tight line-clamp-2">{b.title}</div>
+              <div className={`text-[11px] ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</div>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -247,7 +246,7 @@ function Dots() {
   return (
     <span className="inline-flex gap-1 py-1" aria-label="Печатает">
       {[0, 1, 2].map(i => (
-        <span key={i} className="w-1.5 h-1.5 rounded-full bg-[var(--color-text-tertiary)] animate-pulse" style={{ animationDelay: `${i * 150}ms` }} />
+        <span key={i} className="w-1.5 h-1.5 rounded-full bg-[#8a8fa8] animate-pulse" style={{ animationDelay: `${i * 150}ms` }} />
       ))}
     </span>
   )

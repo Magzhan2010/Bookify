@@ -19,7 +19,7 @@ from llm import configured, generate
 from rag import BM25, book_doc, load_knowledge
 
 BOOKIFY_URL = os.environ.get("BOOKIFY_URL", "https://bookify-dls.vercel.app").rstrip("/")
-ASSISTANT_NAME = os.environ.get("ASSISTANT_NAME", "Буки")
+ASSISTANT_NAME = os.environ.get("ASSISTANT_NAME", "Sana")
 ORIGINS = [o.strip() for o in os.environ.get(
     "ALLOWED_ORIGINS", "https://bookify-dls.vercel.app,http://localhost:3000"
 ).split(",") if o.strip()]
@@ -87,6 +87,7 @@ RECOMMEND = re.compile(
     r"книг[аиу]? (про|о|об)\b|про что|кітап|ұна|оқығым",
     re.I,
 )
+BOOKISH = re.compile(r"книг|кітап|автор|роман|прочит|читал", re.I)
 GREETING = re.compile(r"^\s*(привет|салем|сәлем|здравствуй|hi|hello|добрый)\b", re.I)
 
 
@@ -158,7 +159,7 @@ async def chat(body: ChatIn, request: Request):
     found = []
     if wants_books:
         found = [books_all[i] for i, _ in ranked] or await popular(4)
-    elif ranked and ranked[0][1] >= 6 and not (hits and hits[0][1] >= 3):
+    elif ranked and ranked[0][1] >= 6 and BOOKISH.search(q) and not (hits and hits[0][1] >= 3):
         found = [books_all[i] for i, s in ranked if s >= 6]
     books = [short_book(b) for b in found]
 
@@ -168,7 +169,7 @@ async def chat(body: ChatIn, request: Request):
         f"- «{b['title']}» — {b['author']}" + (f" ({b['genre']})" if b.get("genre") else "") for b in books
     ) or "- (подходящих книг не найдено)"
     system = (
-        f"Ты — {ASSISTANT_NAME}, помощник школьной библиотеки Bookify (школа DLS). "
+        f"Ты — {ASSISTANT_NAME} (по-русски Сана), ИИ-помощник школьной библиотеки Bookify (школа DLS). "
         "Отвечай на языке вопроса, коротко: 1–3 предложения, дружелюбно, без выдумок. "
         "Используй только факты из раздела ФАКТЫ. Книги советуй только из раздела КНИГИ, называй их точно. "
         "Если ответа в фактах нет, скажи: «Точно не знаю, лучше спроси библиотекаря». "
