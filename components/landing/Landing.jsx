@@ -51,7 +51,7 @@ function Header() {
           <img src="/lb_logo.png" alt="" width={34} height={34} className="w-[34px] h-[34px] object-contain" />
           <span className="text-[21px] font-semibold" style={serif}>Bookify</span>
         </Link>
-        <nav className="hidden md:flex items-center gap-1 text-[15px]" aria-label="Разделы главной">
+        <nav className="hidden lg:flex items-center gap-1 text-[15px] whitespace-nowrap" aria-label="Разделы главной">
           {[['#sana', 'Sana'], ['#live', 'Сейчас читают'], ['#story', 'История'], ['#steps', 'Как это работает'], ['#beyond', 'Больше, чем чтение']].map(([href, label]) => (
             <a key={href} href={href} className="px-3 py-2 rounded-full hover:bg-[#1f2a5c]/[0.06] transition-colors">{label}</a>
           ))}
