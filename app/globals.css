@@ -465,6 +465,15 @@ html:not(.dark) .cabinet-paper {
 @keyframes sana-spin { to { transform: rotate(360deg) } }
 .sana-spin { animation: sana-spin 14s linear infinite }
 @media (prefers-reduced-motion: reduce) { .sana-spin { animation: none } }
+/* Sana моргает: раз в ~7 с обычное моргание, ближе к концу цикла — двойное */
+@keyframes sana-blink {
+  0%, 40%, 45%, 86%, 90%, 92%, 96%, 100% { transform: scaleY(1) }
+  42.5% { transform: scaleY(.1) }
+  88% { transform: scaleY(.1) }
+  94% { transform: scaleY(.1) }
+}
+.sana-blink { transform-box: fill-box; transform-origin: center; animation: sana-blink 7s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .sana-blink { animation: none } }
 
 /* Заставка «Представляем Sana» на главной (3 с, один раз) */
 @keyframes sana-splash-orb { from { transform: scale(.3) rotate(-120deg); opacity: 0 } to { transform: none; opacity: 1 } }

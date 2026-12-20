@@ -1,11 +1,15 @@
 /**
  * Знак Sana: стеклянная сфера с переливом и белой «страницей».
  * live — перелив медленно вращается (для крупных размеров); в мелких размерах выключено.
+ * Глаза моргают: обычное моргание и иногда двойное. Белая страница снизу становится улыбкой.
+ * blink={false} — без моргания (глаза остаются открытыми).
  */
 export const SANA_GRADIENT = 'conic-gradient(from 30deg, #2B5BFF, #7B5CFF, #FF7AD9, #3DD6F5, #2B5BFF)'
 
-export default function SanaOrb({ size = 32, live = false, glow = false, className = '', label }) {
+export default function SanaOrb({ size = 32, live = false, glow = false, blink = true, className = '', label }) {
   const big = size >= 64
+  // разный сдвиг по времени, чтобы несколько знаков на странице не моргали хором
+  const delay = `${-((size * 37) % 70) / 10}s`
   return (
     <span
       role={label ? 'img' : undefined}
@@ -34,6 +38,10 @@ export default function SanaOrb({ size = 32, live = false, glow = false, classNa
       />
       <svg viewBox="0 0 200 200" width={size} height={size} className="absolute inset-0">
         <path d="M26 122 C68 66 112 152 176 88 C154 144 88 166 26 122 Z" fill="#fff" opacity="0.92" />
+        <g className={blink ? 'sana-blink' : undefined} style={blink ? { animationDelay: delay } : undefined} fill="#fff">
+          <rect x="70" y="46" width="17" height="38" rx="8.5" transform="rotate(8 78.5 65)" />
+          <rect x="110" y="42" width="17" height="38" rx="8.5" transform="rotate(8 118.5 61)" />
+        </g>
       </svg>
     </span>
   )
