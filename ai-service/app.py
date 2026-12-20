@@ -181,7 +181,7 @@ async def chat(body: ChatIn, request: Request):
     # Ответ без ИИ: если модель не включена, показываем найденный факт
     topic = topic_of(q)
     if wants_books and books:
-        fallback = f"Нашёл в каталоге книги {topic}. Посмотри, может, что-то зацепит:" if topic else "Вот что есть в каталоге, попробуй:"
+        fallback = "Нашёл в каталоге книги по твоей теме. Посмотри, может, что-то зацепит:" if topic else "Вот что есть в каталоге, попробуй:"
     elif wants_books:
         fallback = "По такой теме в каталоге ничего не нашёл. Попробуй другое слово, например жанр или автора."
     elif GREETING.search(q) and not facts:
