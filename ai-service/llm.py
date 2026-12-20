@@ -54,8 +54,8 @@ OPENROUTER_MODELS = [m.strip() for m in os.environ.get(
 ).split(",") if m.strip()]
 
 
-def _body(model, messages):
-    body = {"model": model, "messages": messages, "max_tokens": 900, "temperature": 0.4}
+def _body(model, messages, max_tokens=900):
+    body = {"model": model, "messages": messages, "max_tokens": max_tokens, "temperature": 0.4}
     m = model.lower()
     # «Думающие» модели тратят токены на рассуждения — просим думать коротко, чтобы ответ не обрезался
     if "gpt-oss" in m:
@@ -65,11 +65,11 @@ def _body(model, messages):
     return body
 
 
-async def _openai_style(client, url, key, model, messages, extra_headers=None):
+async def _openai_style(client, url, key, model, messages, extra_headers=None, max_tokens=900):
     r = await client.post(
         url,
         headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json", **(extra_headers or {})},
-        json=_body(model, messages),
+        json=_body(model, messages, max_tokens),
     )
     if r.status_code != 200:
         raise RuntimeError(f"{r.status_code} {r.text[:200]}")
@@ -102,6 +102,29 @@ async def generate(messages: list[dict]) -> dict | None:
                     return {"text": text, "provider": "openrouter", "model": model}
                 except Exception as e:
                     print("[openrouter]", model, repr(e))
+    return None
+
+
+# Лёгкая модель для служебных задач (например, превратить просьбу в слова для поиска).
+# У каждой модели Groq свой дневной лимит, поэтому служебные запросы не тратят лимит основной.
+GROQ_LIGHT_MODEL = os.environ.get("GROQ_LIGHT_MODEL", "openai/gpt-oss-20b")
+
+
+async def quick(messages: list[dict], max_tokens: int = 300) -> str | None:
+    groq_key = os.environ.get("GROQ_API_KEY")
+    if not groq_key:
+        return None
+    url = "https://api.groq.com/openai/v1/chat/completions"
+    async with httpx.AsyncClient(timeout=10) as client:
+        try:
+            return await _openai_style(client, url, groq_key, GROQ_LIGHT_MODEL, messages, max_tokens=max_tokens)
+        except Exception as e:
+            print("[quick]", GROQ_LIGHT_MODEL, repr(e))
+        try:
+            model = await _pick_groq_model(client, groq_key)
+            return await _openai_style(client, url, groq_key, model, messages, max_tokens=max_tokens)
+        except Exception as e:
+            print("[quick]", repr(e))
     return None
 
 

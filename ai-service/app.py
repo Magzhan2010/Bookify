@@ -15,7 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from llm import configured, generate
+from llm import configured, generate, quick
 from rag import BM25, book_doc, load_knowledge
 
 BOOKIFY_URL = os.environ.get("BOOKIFY_URL", "https://bookify-dls.vercel.app").rstrip("/")
@@ -125,6 +125,35 @@ def catalog_query(q: str) -> str:
     return " ".join(words)
 
 
+async def search_terms(q: str) -> str:
+    """Слова в названиях книг редко совпадают с просьбой: «про программистов» → в каталоге «Стив Джобс».
+    Поэтому сначала просим лёгкую модель расписать тему словами, по которым такие книги находятся."""
+    text = await quick([
+        {"role": "system", "content": (
+            "Ученик просит совет книги в школьной библиотеке. Напиши 10–15 слов и имён для поиска таких книг "
+            "по названиям, жанрам и описаниям: саму тему, близкие темы, жанры, известных людей и компании по теме. "
+            "По-русски, при необходимости по-английски. Только слова через запятую, без пояснений. "
+            "Если в просьбе нет темы (например, «посоветуй что-нибудь»), ответь одним словом: НЕТ."
+        )},
+        {"role": "user", "content": q},
+    ])
+    if not text or text.strip().upper().startswith("НЕТ"):
+        return ""
+    return re.sub(r"[\n;]+", ", ", text)[:400]
+
+
+def mentioned(answer: str, books: list[dict]) -> list[dict]:
+    """Под ответом показываем только те книги, которые Sana назвала."""
+    a = (answer or "").lower().replace("ё", "е")
+    out = []
+    for b in books:
+        title = (b.get("title") or "").lower().replace("ё", "е")
+        head = re.split(r"\s*[/.:(]\s*", title)[0].strip()
+        if head and head in a:
+            out.append(b)
+    return out
+
+
 class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     client_id: str = Field(default="", max_length=64)
@@ -169,25 +198,37 @@ async def chat(body: ChatIn, request: Request):
     # 2. RAG: каталог. Книги показываем, когда просят совет или явно спрашивают про книгу
     books_all, index = await catalog()
     cq = catalog_query(q)
-    ranked = index.top(cq, k=4, min_score=1.5) if index and cq else []
     found = []
     if wants_books:
-        found = [books_all[i] for i, _ in ranked] or await popular(4)
-    elif ranked and ranked[0][1] >= 6 and BOOKISH.search(q) and not (hits and hits[0][1] >= 3):
-        found = [books_all[i] for i, s in ranked if s >= 6]
+        terms = await search_terms(q) if (use_llm and cq) else ""
+        # слова самого ученика весят вдвое больше подсказок модели
+        query = f"{cq} {cq} {terms}".strip()
+        ranked = index.top(query, k=8, min_score=1.5) if index and query else []
+        found = [books_all[i] for i, _ in ranked]
+        if not cq:  # тема не названа — советуем из популярного
+            found = await popular(6)
+    else:
+        ranked = index.top(cq, k=4, min_score=1.5) if index and cq else []
+        if ranked and ranked[0][1] >= 6 and BOOKISH.search(q) and not (hits and hits[0][1] >= 3):
+            found = [books_all[i] for i, s in ranked if s >= 6]
     books = [short_book(b) for b in found]
+    about = {b.get("id"): (b.get("description") or "").replace("\n", " ")[:160] for b in found}
 
     # 3. Промпт для модели
     context = "\n".join(f"- {f['title']}: {f['text']}" for f in facts) or "- (по этому вопросу в базе знаний ничего нет)"
     book_lines = "\n".join(
-        f"- «{b['title']}» — {b['author']}" + (f" ({b['genre']})" if b.get("genre") else "") for b in books
-    ) or "- (подходящих книг не найдено)"
+        f"- «{b['title']}» — {b['author']}" + (f" ({b['genre']})" if b.get("genre") else "")
+        + (f": {about[b['id']]}" if about.get(b["id"]) else "")
+        for b in books
+    ) or "- (в каталоге ничего не найдено)"
     system = (
         f"Ты — {ASSISTANT_NAME} (по-русски Сана), ИИ-помощник школьной библиотеки Bookify (школа DLS). "
         "Отвечай на языке вопроса (русский, казахский или английский), коротко: 1–3 предложения, дружелюбно. "
         "Правила, сроки, баллы и работу сайта объясняй только по разделу ФАКТЫ. "
-        "Если просят посоветовать книгу — выбери 1–2 книги из раздела КНИГИ, назови их точно и одной фразой скажи, чем они интересны; "
-        "других книг не придумывай. "
+        "Если просят посоветовать книгу — выбери из раздела КНИГИ 1–3 книги, которые действительно подходят к просьбе, "
+        "назови их точно, как в каталоге, и одной фразой скажи, чем каждая связана с темой. Других книг не придумывай. "
+        "Раздел КНИГИ — это результат поиска, в нём бывают книги не по теме: их не советуй. "
+        "Если подходящих нет совсем, честно скажи, что книг на эту тему в библиотеке не нашлось, и предложи спросить по-другому. "
         "Говори «Точно не знаю, лучше спроси библиотекаря» только когда ни ФАКТЫ, ни КНИГИ не помогают ответить. "
         "Не проси и не называй пароли и личные данные. Не используй markdown и списки."
         f"\n\nФАКТЫ:\n{context}\n\nКНИГИ:\n{book_lines}"
@@ -224,6 +265,6 @@ async def chat(body: ChatIn, request: Request):
         "limit_reached": not use_llm,
         "messages": messages,
         "fallback": fallback,
-        "books": books,
+        "books": mentioned(llm["text"], books) if (llm and wants_books) else books,
         "sources": [f["title"] for f in facts],
     }
