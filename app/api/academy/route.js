@@ -79,3 +79,24 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 })
   }
 }
+
+// PUT /api/academy — новый порядок курсов: { ids: [...] } (тимлид)
+export async function PUT(req) {
+  const guard = await requireAuth(req, ['teamlead'])
+  if (!guard.ok) return guard.response
+  const body = await req.json().catch(() => ({}))
+  const ids = Array.isArray(body.ids) ? body.ids.map(n => parseInt(n, 10)).filter(n => n > 0).slice(0, 100) : []
+  if (!ids.length) return NextResponse.json({ error: 'Нет курсов' }, { status: 400 })
+  try {
+    await pool.query(
+      `UPDATE academy_courses c SET position = o.ord - 1
+         FROM unnest($1::int[]) WITH ORDINALITY AS o(id, ord)
+        WHERE c.id = o.id`,
+      [ids]
+    )
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('[academy reorder courses]', e)
+    return NextResponse.json({ error: 'Ошибка сервера' }, { status: 500 })
+  }
+}

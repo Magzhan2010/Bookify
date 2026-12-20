@@ -19,14 +19,15 @@ export default function AcademyPage() {
   const courses = data?.courses || []
   const totalLessons = courses.reduce((s, c) => s + c.lessons_count, 0)
   const myDone = courses.reduce((s, c) => s + c.done_count, 0)
-  const next = courses.find(c => c.done_count < c.lessons_count)
+  // Продолжаем начатый курс; если такого нет — первый непройденный по порядку
+  const next = courses.find(c => c.done_count > 0 && c.done_count < c.lessons_count) || courses.find(c => c.done_count < c.lessons_count)
 
   return (
     <div>
       <PageHeader
         eyebrow="Развитие команды"
         title="Академия"
-        subtitle="Книги, видео и практика, чтобы расти вместе. Проверки нет: прошёл урок — напиши конспект или мысли и нажми «Сдал». Конспекты остальных откроются после твоего."
+        subtitle="Книги, видео и практика, чтобы расти вместе. Все курсы и уроки открыты — начинай с любого и пропускай, что не подходит сейчас. Прошёл урок — напиши конспект и нажми «Сдать». Конспекты остальных откроются после твоего."
         actions={data?.is_lead && (
           <Link href="/team/academy/manage">
             <Button variant="secondary" size="sm"><Settings2 size={16} /> Редактировать курсы</Button>

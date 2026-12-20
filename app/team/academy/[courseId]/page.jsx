@@ -105,6 +105,7 @@ export default function CoursePage() {
       ) : (
         <div className="grid lg:grid-cols-[260px_1fr] xl:grid-cols-[300px_1fr] gap-5 items-start">
           <Surface className="p-2 lg:sticky lg:top-4">
+            <p className="px-3 pt-2 pb-1 text-[12px] text-[var(--color-text-tertiary)]">Все уроки открыты, порядок любой</p>
             <ol>
               {lessons.map((l, i) => {
                 const K = kindOf(l.kind)
@@ -274,6 +275,7 @@ function LessonPanel({ lesson, index, total, color, isLead, onSaved, onNext }) {
               <span className="text-[12px] text-[var(--color-text-tertiary)] tabular-nums">{words} {words === 1 ? 'слово' : 'слов'}</span>
               <div className="flex gap-2">
                 {submitted && <Button size="sm" variant="ghost" onClick={() => { setText(lesson.my_text); setEditing(false) }}>Отмена</Button>}
+                {!submitted && onNext && <Button size="sm" variant="ghost" onClick={onNext}>Пропустить урок</Button>}
                 <Button size="sm" onClick={save} loading={saving} disabled={saving}>
                   {submitted ? 'Сохранить' : `${K.verb} — сдать`}
                 </Button>

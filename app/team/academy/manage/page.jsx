@@ -95,6 +95,17 @@ export default function ManageAcademy() {
     } catch (e) { toast.error(e.message); loadLessons(courseId) }
   }
 
+  const moveCourse = async (i, dir) => {
+    const list = [...(courses || [])]
+    const j = i + dir
+    if (j < 0 || j >= list.length) return
+    ;[list[i], list[j]] = [list[j], list[i]]
+    setCourses(list)
+    try {
+      await api('/api/academy', { method: 'PUT', body: { ids: list.map(c => c.id) } })
+    } catch (e) { toast.error(e.message); loadCourses() }
+  }
+
   const doDelete = async () => {
     setBusy(true)
     try {
@@ -128,7 +139,7 @@ export default function ManageAcademy() {
         <Surface className="p-8 text-center text-[var(--color-text-secondary)]">Курсов нет. Создай первый.</Surface>
       ) : (
         <div className="space-y-3">
-          {courses.map(c => {
+          {courses.map((c, ci) => {
             const isOpen = openId === c.id
             const list = lessons[c.id]
             return (
@@ -139,6 +150,8 @@ export default function ManageAcademy() {
                     <div className="text-[16px] font-semibold text-[var(--color-text-primary)] truncate">{c.title}</div>
                     <div className="text-[13px] text-[var(--color-text-tertiary)]">{c.lessons_count} уроков{c.minutes ? `, ${fmtMinutes(c.minutes)}` : ''}</div>
                   </button>
+                  <IconBtn label="Курс выше" disabled={ci === 0} onClick={() => moveCourse(ci, -1)}><ArrowUp size={16} /></IconBtn>
+                  <IconBtn label="Курс ниже" disabled={ci === courses.length - 1} onClick={() => moveCourse(ci, 1)}><ArrowDown size={16} /></IconBtn>
                   <IconBtn label="Изменить курс" onClick={() => setCourseForm({ id: c.id, title: c.title, description: c.description || '', color: c.color || COURSE_COLORS[0] })}><Pencil size={16} /></IconBtn>
                   <IconBtn label="Удалить курс" danger onClick={() => setConfirm({ type: 'course', id: c.id, title: c.title })}><Trash2 size={16} /></IconBtn>
                 </div>
