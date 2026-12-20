@@ -1,0 +1,169 @@
+"""
+Bookify AI — бэкенд помощника (FastAPI).
+
+Схема: Next.js (чат) → этот сервис → RAG (база знаний + каталог) → контекст и промпт →
+Llama работает в браузере ученика (Transformers.js) → ответ с книгами.
+
+Сама модель здесь не запускается: на бесплатном Vercel нет видеокарты, а лимит функции — 500 МБ.
+"""
+import os
+import re
+import time
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from rag import BM25, book_doc, load_knowledge
+
+BOOKIFY_URL = os.environ.get("BOOKIFY_URL", "https://bookify-dls.vercel.app").rstrip("/")
+ASSISTANT_NAME = os.environ.get("ASSISTANT_NAME", "Буки")
+ORIGINS = [o.strip() for o in os.environ.get(
+    "ALLOWED_ORIGINS", "https://bookify-dls.vercel.app,http://localhost:3000"
+).split(",") if o.strip()]
+
+app = FastAPI(title="Bookify AI", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ORIGINS,
+    allow_origin_regex=r"https://bookify-[a-z0-9-]+-magzhan2010s-projects\.vercel\.app",
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
+
+# ---------- База знаний ----------
+KNOWLEDGE = load_knowledge(Path(__file__).with_name("knowledge.md"))
+KNOWLEDGE_INDEX = BM25([f"{c['title']} {c['title']} {c['text']}" for c in KNOWLEDGE])
+
+# ---------- Каталог (кеш на 10 минут) ----------
+_catalog = {"at": 0.0, "books": [], "index": None}
+CATALOG_TTL = 600
+
+
+async def catalog() -> tuple[list[dict], BM25 | None]:
+    if time.time() - _catalog["at"] < CATALOG_TTL and _catalog["books"]:
+        return _catalog["books"], _catalog["index"]
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            r = await client.get(f"{BOOKIFY_URL}/api/books", params={"allBooks": "true"})
+            r.raise_for_status()
+            books = [b for b in r.json() if isinstance(b, dict)]
+    except Exception as e:  # каталог недоступен — отвечаем без книг
+        print("[catalog]", repr(e))
+        return _catalog["books"], _catalog["index"]
+    _catalog.update(at=time.time(), books=books, index=BM25([book_doc(b) for b in books]) if books else None)
+    return books, _catalog["index"]
+
+
+async def popular(limit: int = 4) -> list[dict]:
+    """Каталог Bookify уже сортирует по популярности."""
+    try:
+        async with httpx.AsyncClient(timeout=8) as client:
+            r = await client.get(f"{BOOKIFY_URL}/api/books", params={"limit": str(limit)})
+            r.raise_for_status()
+            return [b for b in r.json() if isinstance(b, dict)][:limit]
+    except Exception as e:
+        print("[popular]", repr(e))
+        return []
+
+
+def short_book(b: dict) -> dict:
+    return {
+        "id": b.get("id"),
+        "title": b.get("title"),
+        "author": b.get("author"),
+        "genre": b.get("genre"),
+        "cover_url": b.get("cover_url"),
+        "pages": b.get("pages"),
+        "available": (b.get("available_copies") or 0) > 0,
+        "url": f"/books/{b.get('id')}",
+    }
+
+
+RECOMMEND = re.compile(r"посовет|совет|рекоменд|почитать|что прочит|похож|подбер|интересн|кітап ұсын|оқуға", re.I)
+GREETING = re.compile(r"^\s*(привет|салем|сәлем|здравствуй|hi|hello|добрый)\b", re.I)
+
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    history: list[dict] = Field(default_factory=list, max_length=6)
+
+
+# Очень простой лимит в памяти: на бесплатных функциях каждый экземпляр считает отдельно
+_hits: dict[str, list[float]] = {}
+
+
+def rate_limited(key: str, per_min: int = 12) -> bool:
+    now = time.time()
+    arr = [t for t in _hits.get(key, []) if now - t < 60]
+    arr.append(now)
+    _hits[key] = arr
+    return len(arr) > per_min
+
+
+@app.get("/")
+@app.get("/health")
+def health():
+    return {"ok": True, "name": ASSISTANT_NAME, "knowledge": len(KNOWLEDGE)}
+
+
+@app.post("/chat")
+async def chat(body: ChatIn, request: Request):
+    ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or "?"
+    if rate_limited(ip):
+        raise HTTPException(429, "Слишком много вопросов подряд, подожди минуту")
+
+    q = body.question.strip()
+    wants_books = bool(RECOMMEND.search(q))
+
+    # 1. RAG: база знаний
+    hits = KNOWLEDGE_INDEX.top(q, k=3, min_score=0.8)
+    facts = [KNOWLEDGE[i] for i, _ in hits]
+
+    # 2. RAG: каталог
+    books_all, index = await catalog()
+    found = []
+    if index:
+        found = [books_all[i] for i, s in index.top(q, k=4, min_score=1.5)]
+    if wants_books and not found:
+        found = await popular(4)
+    books = [short_book(b) for b in found]
+
+    # 3. Промпт для Llama в браузере
+    context = "\n".join(f"- {f['title']}: {f['text']}" for f in facts) or "- (по этому вопросу в базе знаний ничего нет)"
+    book_lines = "\n".join(
+        f"- «{b['title']}» — {b['author']}" + (f" ({b['genre']})" if b.get("genre") else "") for b in books
+    ) or "- (подходящих книг не найдено)"
+    system = (
+        f"Ты — {ASSISTANT_NAME}, помощник школьной библиотеки Bookify (школа DLS). "
+        "Отвечай на языке вопроса, коротко: 1–3 предложения, дружелюбно, без выдумок. "
+        "Используй только факты из раздела ФАКТЫ. Книги советуй только из раздела КНИГИ, называй их точно. "
+        "Если ответа в фактах нет, скажи: «Точно не знаю, лучше спроси библиотекаря». "
+        "Не проси и не называй пароли и личные данные."
+        f"\n\nФАКТЫ:\n{context}\n\nКНИГИ:\n{book_lines}"
+    )
+    history = [
+        {"role": m.get("role"), "content": str(m.get("content", ""))[:500]}
+        for m in body.history[-4:]
+        if m.get("role") in ("user", "assistant")
+    ]
+    messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": q}]
+
+    # Ответ без ИИ: если модель не включена, показываем найденный факт
+    if GREETING.search(q) and not facts:
+        fallback = f"Привет! Я {ASSISTANT_NAME}. Спроси про книги, баллы, отзывы или проблему с сайтом."
+    elif facts:
+        fallback = facts[0]["text"]
+    elif books:
+        fallback = "Вот что нашёл в каталоге:"
+    else:
+        fallback = "Точно не знаю. Попробуй переформулировать или спроси библиотекаря."
+
+    return {
+        "messages": messages,
+        "fallback": fallback,
+        "books": books,
+        "sources": [f["title"] for f in facts],
+    }

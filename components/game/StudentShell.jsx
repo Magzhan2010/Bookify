@@ -15,6 +15,7 @@ import { useMyAvatar } from '../../lib/useMyAvatar'
 import NotificationBell from '../NotificationBell'
 import CoinCard from './CoinCard'
 import RevisionBanner from '../RevisionBanner'
+import Assistant from '../assistant/Assistant'
 import MeetingBanner from '../MeetingBanner'
 import { useT, LangSwitch } from '../../lib/i18n'
 
@@ -106,6 +107,7 @@ export default function StudentShell({ children }) {
         <div className="lg:hidden fixed bottom-[calc(76px+env(safe-area-inset-bottom))] right-3 z-50 rounded-full bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-[0_6px_20px_rgba(0,0,0,0.12)]">
           <NotificationBell align="right" up />
         </div>
+        <Assistant />
       </div>
     </GameProvider>
   )
