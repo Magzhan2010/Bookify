@@ -473,10 +473,12 @@ html:not(.dark) .cabinet-paper {
   94% { transform: scaleY(.1) }
 }
 .sana-blink { transform-box: fill-box; transform-origin: center; animation: sana-blink 7s ease-in-out infinite }
-@media (prefers-reduced-motion: reduce) { .sana-blink { animation: none } }
+@keyframes sana-breathe { 0%, 100% { transform: scale(1); opacity: .9 } 50% { transform: scale(1.12); opacity: 1 } }
+.sana-breathe { animation: sana-breathe 5s ease-in-out infinite }
+@media (prefers-reduced-motion: reduce) { .sana-blink, .sana-breathe { animation: none } }
 
 /* Заставка «Представляем Sana» на главной (3 с, один раз) */
-@keyframes sana-splash-orb { from { transform: scale(.3) rotate(-120deg); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes sana-splash-orb { from { transform: scale(.3); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes sana-splash-up { from { transform: translateY(18px); opacity: 0 } }
 @keyframes sana-splash-out { to { opacity: 0; visibility: hidden } }
 .sana-splash { animation: sana-splash-out .7s ease 2.6s forwards }

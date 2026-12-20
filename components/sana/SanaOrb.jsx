@@ -1,13 +1,12 @@
 /**
- * Знак Sana: стеклянная сфера с переливом и белой «страницей».
- * live — перелив медленно вращается (для крупных размеров); в мелких размерах выключено.
- * Глаза моргают: обычное моргание и иногда двойное. Белая страница снизу становится улыбкой.
+ * Знак Sana: глянцевая фиолетовая сфера со свечением и двумя глазами. Рта нет.
+ * live — внутренний свет медленно «дышит» (для крупных размеров).
+ * glow — мягкое свечение вокруг сферы.
  * blink={false} — без моргания (глаза остаются открытыми).
  */
-export const SANA_GRADIENT = 'conic-gradient(from 30deg, #2B5BFF, #7B5CFF, #FF7AD9, #3DD6F5, #2B5BFF)'
+export const SANA_VIOLET = '#4B24F2'
 
 export default function SanaOrb({ size = 32, live = false, glow = false, blink = true, className = '', label }) {
-  const big = size >= 64
   // разный сдвиг по времени, чтобы несколько знаков на странице не моргали хором
   const delay = `${-((size * 37) % 70) / 10}s`
   return (
@@ -15,32 +14,38 @@ export default function SanaOrb({ size = 32, live = false, glow = false, blink =
       role={label ? 'img' : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
-      className={`relative inline-block shrink-0 rounded-full overflow-hidden ${className}`}
+      className={`relative inline-block shrink-0 rounded-full ${className}`}
       style={{
         width: size,
         height: size,
-        background: big ? '#5b6cf5' : SANA_GRADIENT,
-        boxShadow: glow ? `0 ${size * 0.15}px ${size * 0.3}px rgba(43,91,255,0.28)` : undefined
+        boxShadow: glow ? `0 0 ${size * 0.35}px ${size * 0.06}px rgba(110,80,255,0.5)` : undefined,
+        borderRadius: '50%'
       }}
     >
-      {big && (
-        <span
-          className={`absolute ${live ? 'sana-spin' : ''}`}
-          style={{ inset: '-20%', background: SANA_GRADIENT, filter: `blur(${Math.round(size * 0.11)}px)` }}
-        />
-      )}
+      {/* сфера: насыщенный фиолетовый, снизу справа свет преломляется в стекле */}
       <span
-        className="absolute inset-0 rounded-full"
+        className="absolute inset-0 rounded-full overflow-hidden"
         style={{
-          background: 'radial-gradient(circle at 30% 24%, rgba(255,255,255,0.88), rgba(255,255,255,0) 34%)',
-          boxShadow: `inset -${Math.max(3, size * 0.09)}px -${Math.max(4, size * 0.13)}px ${Math.max(8, size * 0.25)}px rgba(20,24,110,0.45), inset ${size * 0.06}px ${size * 0.06}px ${size * 0.15}px rgba(255,255,255,0.4)`
+          background: SANA_VIOLET,
+          boxShadow: `inset 0 0 0 ${Math.max(1, size * 0.006)}px rgba(255,255,255,0.35), inset ${-size * 0.05}px ${-size * 0.07}px ${size * 0.16}px rgba(214,204,255,0.75)`
         }}
-      />
-      <svg viewBox="0 0 200 200" width={size} height={size} className="absolute inset-0">
-        <path d="M26 122 C68 66 112 152 176 88 C154 144 88 166 26 122 Z" fill="#fff" opacity="0.92" />
+      >
+        <span
+          className={`absolute rounded-full ${live ? 'sana-breathe' : ''}`}
+          style={{
+            width: '90%',
+            height: '90%',
+            right: '-18%',
+            bottom: '-22%',
+            background: 'radial-gradient(circle, rgba(190,170,255,0.85) 0%, rgba(140,110,255,0.45) 38%, rgba(75,36,242,0) 70%)'
+          }}
+        />
+      </span>
+      {/* глаза */}
+      <svg viewBox="0 0 200 200" width={size} height={size} className="absolute inset-0" aria-hidden="true">
         <g className={blink ? 'sana-blink' : undefined} style={blink ? { animationDelay: delay } : undefined} fill="#fff">
-          <rect x="70" y="46" width="17" height="38" rx="8.5" transform="rotate(8 78.5 65)" />
-          <rect x="110" y="42" width="17" height="38" rx="8.5" transform="rotate(8 118.5 61)" />
+          <rect x="24" y="58" width="19" height="42" rx="9.5" transform="rotate(8 33.5 79)" />
+          <rect x="77" y="58" width="19" height="42" rx="9.5" transform="rotate(8 86.5 79)" />
         </g>
       </svg>
     </span>
