@@ -112,6 +112,19 @@ def topic_of(q: str) -> str:
     return f"на тему «{t}»"
 
 
+# Слова просьбы («посоветуй интересную книгу») не говорят о теме — по ним каталог не ищем
+REQUEST_WORDS = re.compile(
+    r"^(посов|порек|рекоменд|подбер|интерес|книг|хочу|мне|нрав|любл|почит|прочит|про$|о$|об$|какую|какой|какие|"
+    r"что-нибудь|что-то|можно|пожалуйста|дай|покажи|кітап|ұсын)",
+    re.I,
+)
+
+
+def catalog_query(q: str) -> str:
+    words = [w for w in re.findall(r"[\w-]+", q) if not REQUEST_WORDS.match(w)]
+    return " ".join(words)
+
+
 class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=500)
     client_id: str = Field(default="", max_length=64)
@@ -155,7 +168,8 @@ async def chat(body: ChatIn, request: Request):
 
     # 2. RAG: каталог. Книги показываем, когда просят совет или явно спрашивают про книгу
     books_all, index = await catalog()
-    ranked = index.top(q, k=4, min_score=1.5) if index else []
+    cq = catalog_query(q)
+    ranked = index.top(cq, k=4, min_score=1.5) if index and cq else []
     found = []
     if wants_books:
         found = [books_all[i] for i, _ in ranked] or await popular(4)
