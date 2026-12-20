@@ -49,7 +49,7 @@ export default function Assistant() {
     if (workerRef.current) return workerRef.current
     const w = new Worker('/assistant-worker.js', { type: 'module' })
     w.onmessage = ({ data }) => {
-      if (data.type === 'progress') setAi({ state: 'loading', progress: data.progress })
+      if (data.type === 'progress') setAi({ state: 'loading', progress: data.progress, loaded: data.loaded, total: data.total })
       else if (data.type === 'ready') setAi({ state: 'ready', progress: 1 })
       else if (data.type === 'token' || data.type === 'done' || data.type === 'error') {
         const cb = pending.current.get(data.id)
@@ -58,7 +58,7 @@ export default function Assistant() {
         if (data.type !== 'token') pending.current.delete(data.id)
       }
     }
-    w.onerror = () => setAi({ state: 'error', progress: 0 })
+    w.onerror = e => setAi({ state: 'error', progress: 0, message: e?.message || 'Не загрузился модуль ИИ (проверь интернет)' })
     workerRef.current = w
     return w
   }, [])
@@ -170,9 +170,14 @@ export default function Assistant() {
               <div className="text-[12px] text-white/70 leading-tight">
                 {ai.state === 'ready' ? 'ИИ включён, работает на этом компьютере'
                   : ai.state === 'loading' ? `Загружаю ИИ… ${Math.round(ai.progress * 100)}%`
-                  : 'Помощник библиотеки'}
+                  : 'Без ИИ: отвечаю по базе знаний'}
               </div>
             </div>
+            {(ai.state === 'off' || ai.state === 'error') && (
+              <button type="button" onClick={enableAi} className="shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white/15 hover:bg-white/25 text-[12px] font-medium">
+                <Sparkles size={13} /> Включить ИИ
+              </button>
+            )}
             <button type="button" onClick={() => setOpen(false)} aria-label="Закрыть" className="w-8 h-8 grid place-items-center rounded-full hover:bg-white/10">
               <X size={18} />
             </button>
@@ -294,7 +299,12 @@ function AiCard({ ai, onEnable }) {
   if (ai.state === 'loading') {
     return (
       <div className="mt-2 p-3 rounded-[16px] border border-[var(--color-border)] text-[13px] text-[var(--color-text-secondary)]">
-        <div className="flex items-center gap-2 mb-2"><Cpu size={15} /> Скачиваю ИИ один раз. Пока можно спрашивать — отвечу по базе знаний.</div>
+        <div className="flex items-center gap-2 mb-1"><Cpu size={15} /> Скачиваю ИИ один раз. Пока можно спрашивать — отвечу по базе знаний.</div>
+        {ai.total > 0 && (
+          <div className="mb-2 text-[12px] tabular-nums text-[var(--color-text-tertiary)]">
+            {Math.round(ai.loaded / 1048576)} из {Math.round(ai.total / 1048576)} МБ. Не закрывай вкладку до конца загрузки.
+          </div>
+        )}
         <div className="h-1.5 rounded-full bg-[var(--color-bg-soft)] overflow-hidden">
           <div className="h-full bg-[#1a56db] transition-[width] duration-300" style={{ width: `${Math.max(3, Math.round(ai.progress * 100))}%` }} />
         </div>
@@ -311,7 +321,7 @@ function AiCard({ ai, onEnable }) {
   return (
     <div className="mt-2 p-3 rounded-[16px] border border-dashed border-[var(--color-border-strong)] text-[13px] text-[var(--color-text-secondary)]">
       <p className="mb-2">
-        {ai.state === 'error' ? 'ИИ не запустился. Попробуй ещё раз или пользуйся ответами по базе знаний.' : `Чтобы я отвечал своими словами, включи ИИ. Модель Llama скачается один раз (${LLM_SIZE_LABEL}) и будет работать прямо на этом компьютере, бесплатно.`}
+        {ai.state === 'error' ? <>ИИ не запустился{ai.message ? <>: <span className="text-[var(--color-danger)]">{ai.message}</span></> : ''}. Частые причины: оборвался интернет во время загрузки (≈1,2 ГБ) или мало памяти на компьютере. Попробуй ещё раз.</> : `Чтобы я отвечал своими словами, включи ИИ. Модель Llama скачается один раз (${LLM_SIZE_LABEL}) и будет работать прямо на этом компьютере, бесплатно.`}
       </p>
       <button type="button" onClick={onEnable} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[#1f2a5c] text-white text-[13px] font-medium">
         <Sparkles size={14} /> {ai.state === 'error' ? 'Попробовать снова' : 'Включить ИИ'}

@@ -2,7 +2,6 @@
 
 import { useRouter, useSearchParams } from "next/navigation"
 import TeacherPicks from '../../components/TeacherPicks'
-import ForYouRows from '../../components/ForYouRows'
 import { useT } from '../../lib/i18n'
 import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -322,8 +321,6 @@ export default function Library() {
             </p>
           </motion.div>
         </section>
-
-        <ForYouRows />
 
         <TeacherPicks />
 

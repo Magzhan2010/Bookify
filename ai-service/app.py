@@ -82,8 +82,33 @@ def short_book(b: dict) -> dict:
     }
 
 
-RECOMMEND = re.compile(r"посовет|совет|рекоменд|почитать|что прочит|похож|подбер|интересн|кітап ұсын|оқуға", re.I)
+RECOMMEND = re.compile(
+    r"посовет|совет|рекоменд|почитать|прочитать|что прочит|похож|подбер|нрав|любл|увлека|интерес|жанр|"
+    r"книг[аиу]? (про|о|об)\b|про что|кітап|ұна|оқығым",
+    re.I,
+)
 GREETING = re.compile(r"^\s*(привет|салем|сәлем|здравствуй|hi|hello|добрый)\b", re.I)
+
+
+TOPIC_CUT = re.compile(
+    r"^(мне|я|а|ну|очень|сильно|посоветуй|порекомендуй|подбери|хочу|можно|дай|покажи|нравит\w*|нравятся|люблю|интересует|"
+    r"почитать|прочитать|книг\w*|что-нибудь|что-то|какую|какие|про|о|об|по|на|тему)\s+",
+    re.I,
+)
+
+
+def topic_of(q: str) -> str:
+    """«мне нравится история казахстана» → «про историю казахстана» — для живого ответа без ИИ."""
+    t = q.strip().rstrip("?!.").lower()
+    for _ in range(6):
+        nt = TOPIC_CUT.sub("", t)
+        if nt == t:
+            break
+        t = nt
+    t = t.strip()
+    if not t or len(t) > 40:
+        return ""
+    return f"на тему «{t}»"
 
 
 class ChatIn(BaseModel):
@@ -154,8 +179,11 @@ async def chat(body: ChatIn, request: Request):
     messages = [{"role": "system", "content": system}, *history, {"role": "user", "content": q}]
 
     # Ответ без ИИ: если модель не включена, показываем найденный факт
+    topic = topic_of(q)
     if wants_books and books:
-        fallback = "Вот книги из каталога, которые могут подойти:"
+        fallback = f"Нашёл в каталоге книги {topic}. Посмотри, может, что-то зацепит:" if topic else "Вот что есть в каталоге, попробуй:"
+    elif wants_books:
+        fallback = "По такой теме в каталоге ничего не нашёл. Попробуй другое слово, например жанр или автора."
     elif GREETING.search(q) and not facts:
         fallback = f"Привет! Я {ASSISTANT_NAME}. Спроси про книги, баллы, отзывы или проблему с сайтом."
     elif facts:
@@ -163,7 +191,7 @@ async def chat(body: ChatIn, request: Request):
     elif books:
         fallback = "Вот что нашёл в каталоге:"
     else:
-        fallback = "Точно не знаю. Попробуй переформулировать или спроси библиотекаря."
+        fallback = "Тут я не уверен. Спроси про книги, баллы или отзывы — или обратись к библиотекарю."
 
     return {
         "messages": messages,
