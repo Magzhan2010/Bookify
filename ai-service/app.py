@@ -144,11 +144,11 @@ async def search_terms(q: str) -> str:
 
 def mentioned(answer: str, books: list[dict]) -> list[dict]:
     """Под ответом показываем только те книги, которые Sana назвала."""
-    a = (answer or "").lower().replace("ё", "е")
+    norm = lambda t: re.sub(r"[^\w\s]", " ", (t or "").lower().replace("ё", "е"))
+    a = " ".join(norm(answer).split())
     out = []
     for b in books:
-        title = (b.get("title") or "").lower().replace("ё", "е")
-        head = re.split(r"\s*[/.:(]\s*", title)[0].strip()
+        head = " ".join(norm(re.split(r"\s*[/.:(]\s*", b.get("title") or "")[0]).split())
         if head and head in a:
             out.append(b)
     return out
@@ -198,7 +198,7 @@ async def chat(body: ChatIn, request: Request):
     # 2. RAG: каталог. Книги показываем, когда просят совет или явно спрашивают про книгу
     books_all, index = await catalog()
     cq = catalog_query(q)
-    found = []
+    found, query = [], cq
     if wants_books:
         terms = await search_terms(q) if (use_llm and cq) else ""
         # слова самого ученика весят вдвое больше подсказок модели
@@ -267,4 +267,5 @@ async def chat(body: ChatIn, request: Request):
         "fallback": fallback,
         "books": mentioned(llm["text"], books) if (llm and wants_books) else books,
         "sources": [f["title"] for f in facts],
+        "search": query,
     }
