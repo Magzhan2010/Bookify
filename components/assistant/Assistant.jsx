@@ -92,6 +92,7 @@ export default function Assistant() {
       patchLast({
         text: data.answer || data.fallback,
         books: data.books,
+        layout: data.layout,
         thinking: false,
         fromAi: !!data.answer,
         fromRules: !data.answer && (data.sources || []).length > 0,
@@ -202,6 +203,7 @@ export default function Assistant() {
 }
 
 function Bubble({ m }) {
+  if (m.role === 'assistant' && !m.thinking && m.layout?.picks?.length) return <PicksAnswer layout={m.layout} />
   if (m.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -238,6 +240,41 @@ function Bubble({ m }) {
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// Совет книг: рассказ о каждой книге стоит рядом с её обложкой
+function PicksAnswer({ layout }) {
+  return (
+    <div className="flex items-start gap-2">
+      <SanaOrb size={26} />
+      <div className="flex-1 min-w-0 space-y-2">
+        {layout.intro && (
+          <div className="w-fit max-w-full px-3.5 py-2.5 rounded-[18px] rounded-tl-[6px] bg-[#F2F3F8] text-[14px] leading-relaxed text-[#14172B]">{layout.intro}</div>
+        )}
+        {layout.picks.map(({ book: b, note }) => (
+          <Link
+            key={b.id}
+            href={b.url}
+            className="group flex gap-3 p-2.5 rounded-[18px] bg-[#F2F3F8] transition-colors hover:bg-[#EAECF5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2B5BFF]"
+          >
+            <div className="shrink-0 w-[64px] h-[92px] rounded-[8px] overflow-hidden bg-[#E2E5EF] shadow-[0_4px_10px_rgba(20,24,60,0.14)] transition-transform group-hover:-translate-y-0.5">
+              {b.cover_url
+                // eslint-disable-next-line @next/next/no-img-element
+                ? <img src={b.cover_url} alt="" className="w-full h-full object-cover" loading="lazy" />
+                : <div className="w-full h-full p-1.5 flex items-end text-[10px] font-semibold leading-tight text-[#14172B]">{b.title}</div>}
+            </div>
+            <div className="min-w-0 flex-1 py-0.5">
+              <div className="text-[14px] font-semibold leading-snug text-[#14172B] line-clamp-2">{b.title}</div>
+              {b.author && <div className="mt-0.5 text-[12px] text-[#5d6587] truncate">{b.author}</div>}
+              {note && <p className="mt-1.5 text-[13px] leading-snug text-[#2a2f4a]">{note}</p>}
+              <div className={`mt-1.5 text-[11px] font-medium ${b.available ? 'text-[#3d7a4c]' : 'text-[#9a5b3f]'}`}>{b.available ? 'Есть в наличии' : 'Все на руках'}</div>
+            </div>
+          </Link>
+        ))}
+        {layout.outro && <p className="px-1 text-[13px] leading-snug text-[#5d6587]">{layout.outro}</p>}
+      </div>
     </div>
   )
 }

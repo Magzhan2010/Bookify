@@ -166,14 +166,68 @@ async def search_terms(q: str, genres: str) -> str:
 
 def mentioned(answer: str, books: list[dict]) -> list[dict]:
     """Под ответом показываем только те книги, которые Sana назвала."""
-    norm = lambda t: re.sub(r"[^\w\s]", " ", (t or "").lower().replace("ё", "е"))
-    a = " ".join(norm(answer).split())
-    out = []
+    return find_books(answer, books)
+
+
+def _norm(t: str) -> str:
+    return " ".join(re.sub(r"[^\w\s]", " ", (t or "").lower().replace("ё", "е")).split())
+
+
+def _head(b: dict) -> str:
+    return _norm(re.split(r"\s*[/.:(]\s*", b.get("title") or "")[0])
+
+
+def _full(b: dict) -> str:
+    return _norm((b.get("title") or "").split("/")[0])
+
+
+def find_books(text: str, books: list[dict]) -> list[dict]:
+    """Какие книги названы в тексте. Учитывает, что «Илон Маск» — часть «Илон Маск. Прыжок к звёздам»,
+    и что книг с одинаковым названием бывает несколько (тогда выбираем ту, чей автор упомянут)."""
+    n = _norm(text)
+    full = [b for b in books if _full(b) and _full(b) in n]
+    full = [b for b in full if not any(_full(b) != _full(o) and _full(b) in _full(o) for o in full)]
+    picked, by_title = [], {}
+    for b in full:
+        surname = _norm((b.get("author") or "").split(",")[0]).split()[-1:] or [""]
+        score = 1 if surname[0] and surname[0] in n else 0
+        t = _full(b)
+        if t not in by_title or score > by_title[t][0]:
+            by_title[t] = (score, b)
+    picked = [v[1] for v in by_title.values()]
+    heads = {_head(b) for b in picked}
     for b in books:
-        head = " ".join(norm(re.split(r"\s*[/.:(]\s*", b.get("title") or "")[0]).split())
-        if head and head in a:
-            out.append(b)
-    return out
+        h = _head(b)
+        if b not in picked and h and len(h) > 3 and h in n and h not in heads:
+            heads.add(h)
+            picked.append(b)
+    return [b for b in books if b in picked]
+
+
+def split_answer(answer: str, books: list[dict]) -> dict | None:
+    """Разбирает ответ Sana на «вступление → книга + пара слов о ней → вывод»,
+    чтобы на сайте рассказ о книге стоял рядом с её обложкой."""
+    lines = [l.strip() for l in (answer or "").split("\n") if l.strip()]
+    intro, picks, pending = [], [], []
+    for line in lines:
+        hits = find_books(line, [b for b in books if all(p["book"]["id"] != b["id"] for p in picks)])
+        if len(hits) > 1:
+            return None  # две книги в одной строке — не делим, покажем как раньше
+        if not hits:
+            (pending if picks else intro).append(line)
+            continue
+        if picks and pending:
+            picks[-1]["note"] = " ".join([picks[-1]["note"], *pending]).strip()
+            pending = []
+        b = hits[0]
+        note = re.sub(r"^\s*[-–—•*\d.)]*\s*«[^»]*»\s*", "", line)
+        if b.get("author"):
+            note = re.sub(r"^[—–-]?\s*" + re.escape(b["author"]) + r"\s*", "", note)
+        note = re.sub(r"^[\s:—–-]+", "", note).strip()
+        picks.append({"book": b, "note": note[:1].upper() + note[1:]})
+    if not picks:
+        return None
+    return {"intro": " ".join(intro), "picks": picks, "outro": " ".join(pending)}
 
 
 class ChatIn(BaseModel):
@@ -249,6 +303,8 @@ async def chat(body: ChatIn, request: Request):
         "Правила, сроки, баллы и работу сайта объясняй только по разделу ФАКТЫ. "
         "Если просят посоветовать книгу — выбери из раздела КНИГИ 1–3 книги, которые действительно подходят к просьбе, "
         "назови их точно, как в каталоге, и одной фразой скажи, чем каждая связана с темой. Других книг не придумывай. "
+        "Каждую книгу пиши с новой строки так: «Название» — чем она интересна. Автора не повторяй, он виден на карточке. "
+        "Общие слова, если нужны, — отдельной строкой до книг или после. "
         "Раздел КНИГИ — это результат поиска, в нём бывают книги не по теме: их не советуй. "
         "Если книг прямо по теме нет, но есть близкие (например, биографии людей этой профессии или книги о смежной теме), "
         "посоветуй их и честно скажи, что это близкое по теме. "
@@ -282,6 +338,9 @@ async def chat(body: ChatIn, request: Request):
     # 4. Ответ модели (если ключ есть, лимит не кончился и провайдер ответил)
     llm = await generate(messages) if use_llm else None
 
+    shown = mentioned(llm["text"], books) if (llm and wants_books) else books
+    layout = split_answer(llm["text"], shown) if (llm and shown) else None
+
     return {
         "answer": llm["text"] if llm else None,
         "provider": llm["provider"] if llm else None,
@@ -289,7 +348,8 @@ async def chat(body: ChatIn, request: Request):
         "limit_reached": not use_llm,
         "messages": messages,
         "fallback": fallback,
-        "books": mentioned(llm["text"], books) if (llm and wants_books) else books,
+        "books": shown,
+        "layout": layout,
         "sources": [f["title"] for f in facts],
         "search": query,
     }
