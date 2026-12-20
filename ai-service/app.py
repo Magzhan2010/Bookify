@@ -224,8 +224,8 @@ async def chat(body: ChatIn, request: Request):
     if wants_books:
         terms = await search_terms(q, _catalog.get("genres", "")) if (use_llm and cq) else ""
         # если модель расписала тему — ищем по её словам (в них исправлены опечатки), иначе по словам ученика
-        query = f"{cq} {terms}".strip()
-        ranked = index.top(query, k=8, min_score=1.5) if index and query else []
+        query = terms or cq
+        ranked = index.top(query, k=10, min_score=1.5) if index and query else []
         found = [books_all[i] for i, _ in ranked]
         if not cq:  # тема не названа — советуем из популярного
             found = await popular(6)
