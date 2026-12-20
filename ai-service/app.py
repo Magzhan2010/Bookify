@@ -2,9 +2,8 @@
 Bookify AI — бэкенд помощника (FastAPI).
 
 Схема: Next.js (чат) → этот сервис → RAG (база знаний + каталог) → контекст и промпт →
-Llama работает в браузере ученика (Transformers.js) → ответ с книгами.
-
-Сама модель здесь не запускается: на бесплатном Vercel нет видеокарты, а лимит функции — 500 МБ.
+модель в облаке (Groq — Llama, или OpenRouter — бесплатная модель) → ответ с книгами.
+Если модель недоступна или кончился лимит — отвечаем найденным фактом из базы знаний.
 """
 import os
 import re
@@ -16,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
+from llm import configured, generate
 from rag import BM25, book_doc, load_knowledge
 
 BOOKIFY_URL = os.environ.get("BOOKIFY_URL", "https://bookify-dls.vercel.app").rstrip("/")
@@ -113,32 +113,36 @@ def topic_of(q: str) -> str:
 
 class ChatIn(BaseModel):
     question: str = Field(min_length=1, max_length=500)
+    client_id: str = Field(default="", max_length=64)
     history: list[dict] = Field(default_factory=list, max_length=6)
 
 
-# Очень простой лимит в памяти: на бесплатных функциях каждый экземпляр считает отдельно
+# Лимиты в памяти: на бесплатных функциях каждый экземпляр считает отдельно, так что это мягкая защита.
+# Вся школа выходит в интернет с одного IP, поэтому основной лимит — по устройству (client_id из браузера).
 _hits: dict[str, list[float]] = {}
 
 
-def rate_limited(key: str, per_min: int = 12) -> bool:
+def rate_limited(key: str, per_window: int, window: int) -> bool:
     now = time.time()
-    arr = [t for t in _hits.get(key, []) if now - t < 60]
+    arr = [t for t in _hits.get(key, []) if now - t < window]
     arr.append(now)
     _hits[key] = arr
-    return len(arr) > per_min
+    return len(arr) > per_window
 
 
 @app.get("/")
 @app.get("/health")
 def health():
-    return {"ok": True, "name": ASSISTANT_NAME, "knowledge": len(KNOWLEDGE)}
+    return {"ok": True, "name": ASSISTANT_NAME, "knowledge": len(KNOWLEDGE), "llm": configured()}
 
 
 @app.post("/chat")
 async def chat(body: ChatIn, request: Request):
     ip = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip() or "?"
-    if rate_limited(ip):
+    device = body.client_id or ip
+    if rate_limited(f"m:{device}", 6, 60) or rate_limited(f"ip:{ip}", 120, 60):
         raise HTTPException(429, "Слишком много вопросов подряд, подожди минуту")
+    use_llm = not rate_limited(f"d:{device}", 25, 86400)  # после 25 вопросов в день — только база знаний
 
     q = body.question.strip()
     wants_books = bool(RECOMMEND.search(q))
@@ -158,7 +162,7 @@ async def chat(body: ChatIn, request: Request):
         found = [books_all[i] for i, s in ranked if s >= 6]
     books = [short_book(b) for b in found]
 
-    # 3. Промпт для Llama в браузере
+    # 3. Промпт для модели
     context = "\n".join(f"- {f['title']}: {f['text']}" for f in facts) or "- (по этому вопросу в базе знаний ничего нет)"
     book_lines = "\n".join(
         f"- «{b['title']}» — {b['author']}" + (f" ({b['genre']})" if b.get("genre") else "") for b in books
@@ -193,7 +197,14 @@ async def chat(body: ChatIn, request: Request):
     else:
         fallback = "Тут я не уверен. Спроси про книги, баллы или отзывы — или обратись к библиотекарю."
 
+    # 4. Ответ модели (если ключ есть, лимит не кончился и провайдер ответил)
+    llm = await generate(messages) if use_llm else None
+
     return {
+        "answer": llm["text"] if llm else None,
+        "provider": llm["provider"] if llm else None,
+        "model": llm["model"] if llm else None,
+        "limit_reached": not use_llm,
         "messages": messages,
         "fallback": fallback,
         "books": books,

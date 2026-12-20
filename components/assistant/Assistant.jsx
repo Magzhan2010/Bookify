@@ -1,11 +1,9 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { X, Send, Sparkles, Cpu } from 'lucide-react'
-import { ASSISTANT_NAME, AI_URL, LLM_MODEL, LLM_SIZE_LABEL, QUICK } from '../../lib/assistant'
-
-const ENABLED_KEY = 'bookify.ai.enabled'
+import { useEffect, useRef, useState } from 'react'
+import { X, Send } from 'lucide-react'
+import { ASSISTANT_NAME, AI_URL, QUICK } from '../../lib/assistant'
 
 /** Персонаж: открытая книга с глазами. Своя картинка, не чужой бренд. */
 function Mascot({ size = 30 }) {
@@ -22,26 +20,27 @@ function Mascot({ size = 30 }) {
   )
 }
 
-// Transformers.js кладёт файлы модели в Cache Storage браузера под этим именем
-const MODEL_FILE = `https://huggingface.co/${LLM_MODEL}/resolve/main/onnx/model_q4f16.onnx`
-
-/** Модель уже лежит в памяти браузера? Тогда второй раз она не скачивается, а читается с диска. */
-async function modelCached() {
+// Раньше модель работала в браузере и занимала ≈1,2 ГБ на диске. Теперь она в облаке — освобождаем место.
+function cleanupBrowserModel() {
   try {
-    if (!('caches' in window)) return false
-    const cache = await caches.open('transformers-cache')
-    return !!(await cache.match(MODEL_FILE))
-  } catch {
-    return false
-  }
+    if (localStorage.getItem('bookify.ai.enabled')) {
+      localStorage.removeItem('bookify.ai.enabled')
+      if ('caches' in window) caches.delete('transformers-cache').catch(() => {})
+    }
+  } catch {}
 }
 
-async function hasWebGPU() {
+/** Анонимный номер устройства — для лимита вопросов в день (вся школа выходит в интернет с одного IP). */
+function clientId() {
   try {
-    if (!navigator.gpu) return false
-    return !!(await navigator.gpu.requestAdapter())
+    let id = localStorage.getItem('bookify.ai.client')
+    if (!id) {
+      id = (crypto.randomUUID?.() || Math.random().toString(36).slice(2) + Date.now().toString(36))
+      localStorage.setItem('bookify.ai.client', id)
+    }
+    return id
   } catch {
-    return false
+    return ''
   }
 }
 
@@ -52,54 +51,10 @@ export default function Assistant() {
   ])
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
-  // ИИ: off — не включён, nogpu — браузер не умеет, loading — качается, ready — работает, error
-  const [ai, setAi] = useState({ state: 'off', progress: 0 })
-  const workerRef = useRef(null)
-  const pending = useRef(new Map())
   const listRef = useRef(null)
   const inputRef = useRef(null)
 
-  const startWorker = useCallback(() => {
-    if (workerRef.current) return workerRef.current
-    const w = new Worker('/assistant-worker.js', { type: 'module' })
-    w.onmessage = ({ data }) => {
-      if (data.type === 'progress') setAi(a => ({ ...a, state: 'loading', progress: data.progress, loaded: data.loaded, total: data.total }))
-      else if (data.type === 'ready') {
-        setAi(a => ({ ...a, state: 'ready', progress: 1 }))
-        // Проверяем, что браузер сохранил модель; иначе в следующий раз она скачается снова
-        modelCached().then(ok => { if (!ok) setAi(a => ({ ...a, notSaved: true })) })
-      }
-      else if (data.type === 'token' || data.type === 'done' || data.type === 'error') {
-        const cb = pending.current.get(data.id)
-        if (data.type === 'error' && !cb) setAi({ state: 'error', progress: 0, message: data.message })
-        cb?.(data)
-        if (data.type !== 'token') pending.current.delete(data.id)
-      }
-    }
-    w.onerror = e => setAi({ state: 'error', progress: 0, message: e?.message || 'Не загрузился модуль ИИ (проверь интернет)' })
-    workerRef.current = w
-    return w
-  }, [])
-
-  const enableAi = useCallback(async () => {
-    if (!(await hasWebGPU())) { setAi({ state: 'nogpu', progress: 0 }); return }
-    try { localStorage.setItem(ENABLED_KEY, '1') } catch {}
-    const fromCache = await modelCached()
-    // Просим браузер не удалять модель при нехватке места
-    try { await navigator.storage?.persist?.() } catch {}
-    setAi({ state: 'loading', progress: 0, fromCache })
-    startWorker().postMessage({ type: 'load', model: LLM_MODEL })
-  }, [startWorker])
-
-  // Если ИИ уже включали на этом компьютере — модель в кеше, поднимаем её при первом открытии чата
-  useEffect(() => {
-    if (!open || ai.state !== 'off') return
-    let on = false
-    try { on = localStorage.getItem(ENABLED_KEY) === '1' } catch {}
-    if (on) enableAi()
-  }, [open, ai.state, enableAi])
-
-  useEffect(() => () => workerRef.current?.terminate(), [])
+  useEffect(() => { cleanupBrowserModel() }, [])
 
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' })
@@ -131,24 +86,17 @@ export default function Assistant() {
       const r = await fetch(`${AI_URL}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question: q, history })
+        body: JSON.stringify({ question: q, history, client_id: clientId() })
       })
       if (r.status === 429) throw new Error('Слишком много вопросов подряд. Подожди минуту.')
       if (!r.ok) throw new Error('Помощник сейчас недоступен. Попробуй позже или спроси библиотекаря.')
       const data = await r.json()
-
-      if (ai.state !== 'ready') {
-        patchLast({ text: data.fallback, books: data.books, thinking: false })
-        return
-      }
-      const id = Math.random().toString(36).slice(2)
-      await new Promise(resolve => {
-        pending.current.set(id, msg => {
-          if (msg.type === 'token') patchLast({ text: msg.text, thinking: false, books: data.books, fromAi: true })
-          else if (msg.type === 'done') { patchLast({ text: msg.text || data.fallback, thinking: false, books: data.books, fromAi: true }); resolve() }
-          else { patchLast({ text: data.fallback, thinking: false, books: data.books }); resolve() }
-        })
-        workerRef.current.postMessage({ type: 'generate', id, model: LLM_MODEL, messages: data.messages })
+      patchLast({
+        text: data.answer || data.fallback,
+        books: data.books,
+        thinking: false,
+        fromAi: !!data.answer,
+        note: !data.answer && data.limit_reached ? 'Лимит вопросов к ИИ на сегодня закончился — отвечаю по базе знаний.' : null
       })
     } catch (e) {
       patchLast({ text: e.message || 'Не получилось ответить. Попробуй ещё раз.', thinking: false, error: true })
@@ -185,20 +133,11 @@ export default function Assistant() {
           className="fixed z-[1500] right-3 left-3 sm:left-auto bottom-[calc(206px+env(safe-area-inset-bottom))] lg:right-6 lg:bottom-24 sm:w-[370px] h-[min(560px,calc(100dvh-240px))] lg:h-[min(580px,calc(100dvh-140px))] flex flex-col rounded-[22px] overflow-hidden bg-[var(--color-bg-card)] border border-[var(--color-border)] shadow-[0_24px_60px_rgba(31,42,92,0.22)]"
         >
           <header className="flex items-center gap-3 px-4 py-3 bg-[#1f2a5c] text-white">
-            <span className="w-9 h-9 rounded-full bg-white/10 grid place-items-center"><Mascot size={26} /></span>
+            <span className="w-10 h-10 rounded-full bg-white/10 grid place-items-center"><Mascot size={30} /></span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold leading-tight">{ASSISTANT_NAME}</div>
-              <div className="text-[12px] text-white/70 leading-tight">
-                {ai.state === 'ready' ? (ai.notSaved ? 'ИИ включён, но браузер его не сохранил' : 'ИИ включён, работает на этом компьютере')
-                  : ai.state === 'loading' ? `${ai.fromCache ? 'Включаю ИИ' : 'Скачиваю ИИ'}… ${Math.round(ai.progress * 100)}%`
-                  : 'Без ИИ: отвечаю по базе знаний'}
-              </div>
+              <div className="text-[12px] text-white/70 leading-tight">ИИ-помощник библиотеки</div>
             </div>
-            {(ai.state === 'off' || ai.state === 'error') && (
-              <button type="button" onClick={enableAi} className="shrink-0 inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white/15 hover:bg-white/25 text-[12px] font-medium">
-                <Sparkles size={13} /> Включить ИИ
-              </button>
-            )}
             <button type="button" onClick={() => setOpen(false)} aria-label="Закрыть" className="w-8 h-8 grid place-items-center rounded-full hover:bg-white/10">
               <X size={18} />
             </button>
@@ -223,8 +162,6 @@ export default function Assistant() {
                 ))}
               </div>
             )}
-
-            <AiCard ai={ai} onEnable={enableAi} />
           </div>
 
           <form
@@ -272,6 +209,7 @@ function Bubble({ m }) {
           }`}
         >
           {m.thinking ? <Dots /> : m.text}
+          {m.note && <span className="block mt-1.5 text-[12px] text-[var(--color-text-tertiary)]">{m.note}</span>}
           {m.link && (
             <Link href={m.link.href} className="block mt-1.5 text-[13px] font-medium text-[#1a56db] underline underline-offset-2">
               {m.link.label}
@@ -312,53 +250,5 @@ function Dots() {
         <span key={i} className="w-1.5 h-1.5 rounded-full bg-[var(--color-text-tertiary)] animate-pulse" style={{ animationDelay: `${i * 150}ms` }} />
       ))}
     </span>
-  )
-}
-
-function AiCard({ ai, onEnable }) {
-  if (ai.state === 'ready') {
-    if (!ai.notSaved) return null
-    return (
-      <p className="mt-2 p-3 rounded-[16px] bg-[var(--color-bg-soft)] text-[13px] text-[var(--color-text-secondary)]">
-        ИИ работает, но браузер не сохранил модель, поэтому в следующий раз она скачается снова. Обычно причина — режим инкогнито или мало места на диске.
-      </p>
-    )
-  }
-  if (ai.state === 'loading') {
-    return (
-      <div className="mt-2 p-3 rounded-[16px] border border-[var(--color-border)] text-[13px] text-[var(--color-text-secondary)]">
-        <div className="flex items-center gap-2 mb-1">
-          <Cpu size={15} className="shrink-0" />
-          {ai.fromCache
-            ? 'Включаю ИИ из памяти компьютера — без интернета, это не скачивание. Обычно 10–30 секунд.'
-            : 'Скачиваю ИИ один раз. Пока можно спрашивать — отвечу по базе знаний.'}
-        </div>
-        {!ai.fromCache && ai.total > 0 && (
-          <div className="mb-2 text-[12px] tabular-nums text-[var(--color-text-tertiary)]">
-            {Math.round(ai.loaded / 1048576)} из {Math.round(ai.total / 1048576)} МБ. Не закрывай вкладку до конца загрузки.
-          </div>
-        )}
-        <div className="h-1.5 rounded-full bg-[var(--color-bg-soft)] overflow-hidden">
-          <div className="h-full bg-[#1a56db] transition-[width] duration-300" style={{ width: `${Math.max(3, Math.round(ai.progress * 100))}%` }} />
-        </div>
-      </div>
-    )
-  }
-  if (ai.state === 'nogpu') {
-    return (
-      <p className="mt-2 p-3 rounded-[16px] bg-[var(--color-bg-soft)] text-[13px] text-[var(--color-text-secondary)]">
-        Этот браузер не умеет запускать ИИ (нужен WebGPU — есть в свежем Chrome или Edge). Я всё равно отвечу по базе знаний.
-      </p>
-    )
-  }
-  return (
-    <div className="mt-2 p-3 rounded-[16px] border border-dashed border-[var(--color-border-strong)] text-[13px] text-[var(--color-text-secondary)]">
-      <p className="mb-2">
-        {ai.state === 'error' ? <>ИИ не запустился{ai.message ? <>: <span className="text-[var(--color-danger)]">{ai.message}</span></> : ''}. Частые причины: оборвался интернет во время загрузки (≈1,2 ГБ) или мало памяти на компьютере. Попробуй ещё раз.</> : `Чтобы я отвечал своими словами, включи ИИ. Модель Llama скачается один раз (${LLM_SIZE_LABEL}) и будет работать прямо на этом компьютере, бесплатно.`}
-      </p>
-      <button type="button" onClick={onEnable} className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-[#1f2a5c] text-white text-[13px] font-medium">
-        <Sparkles size={14} /> {ai.state === 'error' ? 'Попробовать снова' : 'Включить ИИ'}
-      </button>
-    </div>
   )
 }
