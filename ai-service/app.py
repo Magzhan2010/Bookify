@@ -145,11 +145,13 @@ async def search_terms(q: str, genres: str) -> str:
             "Ты библиотекарь школьной библиотеки. В ней в основном художественные книги, деловая литература, "
             "саморазвитие, психология, биографии, научпоп и энциклопедии; специальных учебников и технических книг почти нет. "
             f"Жанры в каталоге: {genres}.\n"
-            "Ученик просит совет. Напиши 12–18 слов для поиска подходящих книг по названиям, жанрам и описаниям: "
+            "Ученик пишет помощнику библиотеки. Если он хочет книгу или говорит о теме, которая ему интересна, "
+            "напиши 12–18 слов для поиска подходящих книг по названиям, жанрам и описаниям: "
             "тему и близкие темы; подходящие жанры из списка; известных людей, о которых пишут биографии по этой теме, "
             "и компании, связанные с темой. Имена пиши по-русски, как в русских изданиях (Стив Джобс, а не Steve Jobs). "
             "Если в просьбе опечатка, пиши слова правильно. Только слова через запятую, без пояснений. "
-            "Если в просьбе нет темы (например, «посоветуй что-нибудь»), ответь одним словом: НЕТ."
+            "Ответь одним словом НЕТ, если в сообщении нет темы (например, «посоветуй что-нибудь») "
+            "или оно не про книги и интересы: вопрос о правилах, баллах, отзывах, работе сайта, приветствие."
         )},
         {"role": "user", "content": q},
     ])
@@ -264,19 +266,29 @@ async def chat(body: ChatIn, request: Request):
     use_llm = not rate_limited(f"d:{device}", 25, 86400)  # после 25 вопросов в день — только база знаний
 
     q = body.question.strip()
-    wants_books = bool(RECOMMEND.search(q))
+    asked_books = bool(RECOMMEND.search(q))
+    books_all, index = await catalog()
+    cq = catalog_query(q)
 
-    # 1. RAG: база знаний. Просьба посоветовать книгу — это не вопрос по правилам,
-    #    поэтому для неё берём только очень точные совпадения.
-    hits = KNOWLEDGE_INDEX.top(q, k=3, min_score=4.0 if wants_books else 0.8)
+    # 1. RAG: база знаний
+    rule_hits = KNOWLEDGE_INDEX.top(q, k=3, min_score=0.8)
+    about_rules = bool(rule_hits and rule_hits[0][1] >= 3)
+
+    # Хочет ли ученик книги? Словами это говорят по-разному («а если ещё интересно наблюдать за историей IT»),
+    # поэтому кроме явной просьбы спрашиваем модель: это продолжение разговора о книгах, или вопрос
+    # не про правила и не приветствие. Модель же расписывает тему словами для поиска.
+    after_books = any(m.get("role") == "assistant" and "«" in str(m.get("content", "")) for m in body.history[-2:])
+    maybe_books = asked_books or after_books or not (about_rules or GREETING.search(q))
+    terms = await search_terms(q, _catalog.get("genres", "")) if (use_llm and cq and maybe_books) else ""
+    wants_books = asked_books or bool(terms)
+
+    # Просьба посоветовать книгу — это не вопрос по правилам, поэтому из базы знаний берём только точные совпадения
+    hits = [h for h in rule_hits if h[1] >= 4.0] if wants_books else rule_hits
     facts = [KNOWLEDGE[i] for i, _ in hits]
 
     # 2. RAG: каталог. Книги показываем, когда просят совет или явно спрашивают про книгу
-    books_all, index = await catalog()
-    cq = catalog_query(q)
     found, query = [], cq
     if wants_books:
-        terms = await search_terms(q, _catalog.get("genres", "")) if (use_llm and cq) else ""
         # если модель расписала тему — ищем по её словам (в них исправлены опечатки), иначе по словам ученика
         query = terms or cq
         ranked = index.top(query, k=10, min_score=1.5) if index and query else []
@@ -285,7 +297,7 @@ async def chat(body: ChatIn, request: Request):
             found = await popular(6)
     else:
         ranked = index.top(cq, k=4, min_score=1.5) if index and cq else []
-        if ranked and ranked[0][1] >= 6 and BOOKISH.search(q) and not (hits and hits[0][1] >= 3):
+        if ranked and ranked[0][1] >= 6 and BOOKISH.search(q) and not about_rules:
             found = [books_all[i] for i, s in ranked if s >= 6]
     books = [short_book(b) for b in found]
     about = {b.get("id"): (b.get("description") or "").replace("\n", " ")[:160] for b in found}
