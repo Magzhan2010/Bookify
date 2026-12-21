@@ -63,7 +63,7 @@ function Hero() {
           <SanaOrb size={200} live glow label="Знак Sana" />
         </motion.div>
         <motion.div style={{ opacity: fade }} className="flex flex-col items-center gap-6">
-          <motion.p initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.7, ease: EASE }} className="text-[15px] font-medium" style={{ color: BLUE }}>Представляем</motion.p>
+          <motion.p initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5, duration: 0.7, ease: EASE }} className="text-[15px] font-medium" style={{ color: BLUE }}>Представляем Sana Tau 1.1</motion.p>
           <motion.h1 initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.65, duration: 0.8, ease: EASE }} className="m-0 text-[88px] sm:text-[140px] leading-[0.9] font-semibold tracking-[-0.045em] text-[#14172B]">Sana</motion.h1>
           <motion.p initial={reduce ? false : { opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85, duration: 0.8, ease: EASE }} className="text-[19px] sm:text-[22px] leading-[1.5] max-w-[620px]" style={{ color: SOFT }}>
             ИИ-помощник библиотеки DLS. «Сана» по-казахски — сознание, разум. Она знает каталог и правила Bookify и отвечает за пару секунд.

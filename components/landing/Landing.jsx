@@ -555,7 +555,7 @@ function SanaSection() {
       <Reveal>
         <div className="rounded-[32px] bg-white overflow-hidden flex flex-wrap items-center gap-10 p-8 sm:p-14" style={{ boxShadow: '0 1px 0 rgba(31,42,92,0.06)' }}>
           <div className="flex-[1_1_420px] min-w-0 flex flex-col gap-5">
-            <span className="self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-semibold" style={{ background: '#EFEBFF', color: '#4B24F2' }}>Новое в Bookify</span>
+            <span className="self-start inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[13px] font-semibold" style={{ background: '#EFEBFF', color: '#4B24F2' }}>Новое в Bookify: Sana Tau 1.1</span>
             <h2 className="text-[40px] sm:text-[56px] leading-[1.02] font-semibold tracking-[-0.03em]">Знакомься, Sana</h2>
             <p className="text-[18px] leading-[1.6] max-w-[30em]" style={{ color: INK_SOFT }}>ИИ-помощник библиотеки. Спроси, что почитать, как получить монеты или почему не пришла книга — Sana ответит за пару секунд и покажет книги из каталога.</p>
             <div className="flex flex-wrap gap-3 pt-2">

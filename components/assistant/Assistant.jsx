@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import { X, ArrowRight, BookOpen } from 'lucide-react'
 import SanaOrb from '../sana/SanaOrb'
-import { ASSISTANT_NAME, AI_URL, QUICK } from '../../lib/assistant'
+import { ASSISTANT_NAME, ASSISTANT_MODEL, AI_URL, QUICK } from '../../lib/assistant'
 
 // Раньше модель работала в браузере и занимала ≈1,2 ГБ на диске. Теперь она в облаке — освобождаем место.
 function cleanupBrowserModel() {
@@ -151,7 +151,7 @@ export default function Assistant() {
               <div className="text-[17px] font-semibold leading-tight">{ASSISTANT_NAME}</div>
               <div className={`text-[12px] leading-tight flex items-center gap-1.5 ${offline ? 'text-[#9a6a12]' : 'text-[#3d7a4c]'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${offline ? 'bg-[#d29a2c]' : 'bg-[#3f9a52]'}`} />
-                {offline ? 'Отвечаю по базе знаний' : 'ИИ-помощник Bookify'}
+                {offline ? 'Отвечаю по базе знаний' : ASSISTANT_MODEL}
               </div>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Закрыть" className="w-9 h-9 grid place-items-center rounded-full bg-[#F2F3F8] hover:bg-[#E8EAF2]">

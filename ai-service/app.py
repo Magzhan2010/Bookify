@@ -20,6 +20,7 @@ from rag import BM25, book_doc, load_knowledge
 
 BOOKIFY_URL = os.environ.get("BOOKIFY_URL", "https://bookify-dls.vercel.app").rstrip("/")
 ASSISTANT_NAME = os.environ.get("ASSISTANT_NAME", "Sana")
+ASSISTANT_MODEL = os.environ.get("ASSISTANT_MODEL", "Sana Tau 1.1")
 ORIGINS = [o.strip() for o in os.environ.get(
     "ALLOWED_ORIGINS", "https://bookify-dls.vercel.app,http://localhost:3000"
 ).split(",") if o.strip()]
@@ -278,7 +279,7 @@ def rate_limited(key: str, per_window: int, window: int) -> bool:
 @app.get("/")
 @app.get("/health")
 def health():
-    return {"ok": True, "name": ASSISTANT_NAME, "knowledge": len(KNOWLEDGE), "llm": configured()}
+    return {"ok": True, "name": ASSISTANT_NAME, "version": ASSISTANT_MODEL, "knowledge": len(KNOWLEDGE), "llm": configured()}
 
 
 @app.post("/chat")
@@ -341,6 +342,7 @@ async def chat(body: ChatIn, request: Request):
     ) or "- (в каталоге ничего не найдено)"
     system = (
         f"Ты — {ASSISTANT_NAME} (по-русски Сана), ИИ-помощник школьной библиотеки Bookify (школа DLS). "
+        f"Твоя версия — {ASSISTANT_MODEL}: так и отвечай, если спросят, какая ты модель или версия. "
         "Отвечай на языке вопроса (русский, казахский или английский), коротко: 1–3 предложения, дружелюбно. "
         "Правила, сроки, баллы и работу сайта объясняй только по разделу ФАКТЫ. "
         "Если просят посоветовать книгу — выбери из раздела КНИГИ 1–3 книги, которые действительно подходят к просьбе, "
